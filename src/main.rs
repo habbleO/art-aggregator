@@ -1,8 +1,11 @@
 mod json;
+mod image_download;
 
 use reqwest::{Client, Response};
 
-struct AuthorFeedRequest {
+/// A single request to app.bsky.feed.getAuthorFeed, with an author, limit, cursor (position) and
+/// optional filter.
+pub struct AuthorFeedRequest {
     actor: String,
     limit: u8,
     cursor: String,
@@ -10,6 +13,9 @@ struct AuthorFeedRequest {
 }
 
 impl AuthorFeedRequest {
+    const DEFAULT_LIMIT: u8 = 10;
+
+
     pub fn build(actor: String, limit: u8, cursor: String, filter: Option<String>) -> Option<Self> {
         match limit {
             101.. => None,
@@ -24,10 +30,10 @@ impl AuthorFeedRequest {
             None => String::from("")
         };
 
-        Self::build(actor_owned, 10, cursor_owned, None).expect("????")
+        Self::build(actor_owned, Self::DEFAULT_LIMIT, cursor_owned, None).expect("????")
     }
 
-    async fn get_author_feed(&self, cli: &Client) -> Result<Response, anyhow::Error> {
+    pub async fn get_author_feed(&self, cli: &Client) -> Result<Response, anyhow::Error> {
 
         let actor = self.actor.as_str();
         let limit_owned = self.limit.to_string();
@@ -36,7 +42,6 @@ impl AuthorFeedRequest {
             Some(f) => f.to_owned(),
             None => String::from("")
         };
-
 
         let res = cli
         .get("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed")
@@ -51,20 +56,10 @@ impl AuthorFeedRequest {
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
     let cli = Client::new();
-    let res: Response;
 
-    let actor = String::from("nthcircle.bsky.social");
+    let test_url = "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:52mvdatwvaojmlt4oiozawwy/bafkreib5o4z4w53xbfmbcgceyyxwotd3ufut4sar3fwu55tgfibh72kp4q";
 
-    let test_request= AuthorFeedRequest::build_simple(&actor, None);
+    image_download::write_image(&cli, test_url, "test").await?;
 
-    res = test_request.get_author_feed(&cli).await?;
-
-    println!("{}\n\n\n", res.status());
-
-    let text = res.text().await?;
-    
-    println!("{}", json::format_json(&text));
-    
-    
     Ok(())
 }
