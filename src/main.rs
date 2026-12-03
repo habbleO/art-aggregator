@@ -1,5 +1,6 @@
 mod json;
 mod image_download;
+mod bluesky_post;
 
 use reqwest::{Client, Response};
 
@@ -69,9 +70,18 @@ impl AuthorFeedRequest {
 async fn main() -> Result<(), anyhow::Error> {
     let cli = Client::new();
 
-    let test_url = "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:52mvdatwvaojmlt4oiozawwy/bafkreib5o4z4w53xbfmbcgceyyxwotd3ufut4sar3fwu55tgfibh72kp4q";
+    let res = AuthorFeedRequest::build_simple("nthcircle.bsky.social", None);
 
-    image_download::write_image(&cli, test_url, "test").await?;
+    let response = res.get_author_feed(&cli).await?;
+    println!("Got response");
+
+    let posts = bluesky_post::get_posts(response).await?;
+
+    for post in &posts {
+        println!("{:?}\n\n", post);
+    }
+
+    println!("{}", posts.len());
 
     Ok(())
 }
