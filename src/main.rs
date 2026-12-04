@@ -1,8 +1,12 @@
 mod json;
 mod image_download;
+
+#[allow(unused)]
 mod bluesky_post;
 
 use reqwest::{Client, Response};
+
+pub const CIDS_FILE: &str = "cids.json";
 
 /// A single request to app.bsky.feed.getAuthorFeed, with an author, limit, cursor (position) and
 /// optional filter.
@@ -15,7 +19,7 @@ pub struct AuthorFeedRequest {
 
 impl AuthorFeedRequest {
     /// Default post limit for an author feed request
-    pub const DEFAULT_LIMIT: u8 = 10;
+    pub const DEFAULT_LIMIT: u8 = 15;
 
     /// Constructs a new request with the given author, limit, cursor, and filter
     /// Fails if limit is greater than 100.
@@ -65,9 +69,17 @@ impl AuthorFeedRequest {
     }
 }
 
+fn setup() {
+    // Todo: add use for this. Check if a path already exists before overwriting it.
+    let _ = std::fs::File::create_new(CIDS_FILE);
+}
+
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
+
+    setup(); // Currently unused.
+    
     let cli = Client::new();
 
     let res = AuthorFeedRequest::build_simple("nthcircle.bsky.social", None);
@@ -75,10 +87,10 @@ async fn main() -> Result<(), anyhow::Error> {
     let response = res.get_author_feed(&cli).await?;
     println!("Got response");
 
-    let posts = bluesky_post::get_posts(response).await?;
+    let posts = bluesky_post::BlueskyPost::get_posts(response).await?;
 
     for post in &posts {
-        println!("{:?}\n\n", post);
+        post.store_images(&cli).await?;
     }
 
     println!("{}", posts.len());

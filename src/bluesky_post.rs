@@ -1,5 +1,7 @@
-use reqwest::{Response};
+use reqwest::{Response, Client};
 use serde_json::Value;
+use anyhow::anyhow;
+use crate::image_download::write_image;
 
 #[derive(Debug)]
 pub struct BlueskyPost {
@@ -27,93 +29,181 @@ pub enum Embed {
 #[derive(Debug)]
 pub struct ImageData {
     fullsize: String,
-    alt_text: String
+    alt_text: Option<String>
 }
 
-pub async fn get_posts(res: Response) -> Result<Vec<BlueskyPost>, anyhow::Error> {
-    let mut result: Vec<BlueskyPost> = Vec::new();
+impl BlueskyPost {
+    pub async fn get_posts(res: Response) -> Result<Vec<Self>, anyhow::Error> {
+        let mut result: Vec<BlueskyPost> = Vec::new();
 
-    let as_json: Value = res.json().await?;
+        let as_json: Value = res.json().await?;
 
-    let feed = as_json.get("feed").ok_or_else(|| anyhow::anyhow!("??"))?;
+        let feed = as_json
+            .get("feed")
+            .ok_or_else(|| anyhow!("No feed field in response."))?;
 
-    let mut current_index: usize = 0;
+        let mut current_index: usize = 0;
 
-    while let Some(post) = feed.get(current_index)
-        .and_then(|x| x.get("post")) {
-        let uri = post.get("uri").unwrap().to_string();
-        let cid: String = post.get("cid").unwrap().to_string();
+        while let Some(post) = feed.get(current_index)
+            .and_then(|x| x.get("post")) {
 
-        let author_data = post.get("author").unwrap();
+            let uri = get_required_text_field(post, "uri")?;
+            
+            let cid: String = get_required_text_field(post, "cid")?;
 
-        let author = get_author(author_data).unwrap();
+            let author_data = post
+                .get("author")
+                .ok_or_else(|| anyhow!("No author found."))?;
 
-        let text = post
-            .get("record")
-            .and_then(|x| x.get("text"))
-            .map(|x| x.to_string());
+            let author = Author::get_author(author_data)?;
+
+            let text: Option<String>;
+
+            if let Some(rec) = post.get("record") {
+                text = get_optional_text_field(rec, "text");
+            } else {
+                text = None;
+            }
+            
+            // Option<Array of Images>
+            let images = post
+                .get("embed")
+                .and_then(|x| x.get("images"))
+                .map(|x| Embed::get_images(x))
+                .unwrap_or(Ok(Vec::new()))?;
+
+            let new_post = BlueskyPost {
+                uri, cid, author, text, embeds: images
+            };
+
+            result.push(new_post);
+
+            current_index += 1;
+        }
         
-        // Option<Array of Images>
-        let images = post
-            .get("embed")
-            .and_then(|x| x.get("images"))
-            .map(|x| get_images(x))
-            .unwrap_or(Vec::new());
-
-        let new_post = BlueskyPost {
-            uri, cid, author, text, embeds: images
-        };
-
-        result.push(new_post);
-
-        current_index += 1;
-    }
-    
-
-    return Ok(result);
-}
-
-/// Returns Some(Author) if the `data` has did, handle, displayName, and optionally pronouns
-/// fields. For Bluesky, expects `data` to be the data in the `author` field.
-fn get_author(data: &Value) -> Option<Author> {
-    let author_did = data
-        .get("did").unwrap().to_string();
-
-    let author_handle = data
-        .get("handle").unwrap().to_string();
-
-    let author_display_name = data
-        .get("displayName").unwrap().to_string();
-
-    let author_pronouns = data
-        .get("pronouns")
-        .map(|x| x.to_string());
-
-    Some(Author {
-        did: author_did, 
-        handle: author_handle, 
-        display_name: author_display_name, 
-        pronouns: author_pronouns})
-}
-
-fn get_images(data: &Value) -> Vec<Embed> {
-    let mut images: Vec<ImageData> = Vec::new();
-
-    let mut image_index = 0;
-
-    while let Some(image) = data.get(image_index) {
-
-        let alt = image.get("alt").unwrap().to_string();
-        let fullsize = image.get("fullsize").unwrap().to_string();
-
-        let new_image = ImageData {alt_text: alt, fullsize};
-
-        images.push(new_image);
-
-        image_index += 1;
+        return Ok(result);
     }
 
-    let embeds: Vec<Embed> = images.into_iter().map(|x| Embed::Image(x)).collect();
+    fn get_images(&self) -> Vec<&ImageData> {
+        let mut result: Vec<&ImageData> = Vec::new();
 
-    return embeds;
+        for image in &self.embeds {
+            match image {
+                Embed::Image(data) => result.push(data),
+            }
+        }
+
+        return result;
+    }
+
+    pub async fn store_images(&self, cli: &Client) -> Result<(), anyhow::Error>{
+        let images = self.get_images();
+
+        let add_counter = images.len() > 1;
+        let mut counter = 0;
+
+        for image in images {
+            let mut filename: String;
+
+            if let Some(alt) = &image.alt_text {
+                // filename = format!("{}/{}", self.author.handle, alt);
+                filename = format!("{alt}");
+            } else {
+                // filename = format!("{}/{}", self.author.handle, self.cid);
+                filename = format!("{}", self.cid);
+            }
+
+            if add_counter {
+                filename = format!("{}_{:02}", filename, counter);
+            }
+
+            println!("Writing image with filename: {}", &filename);
+            write_image(cli, &image.fullsize, &filename).await?;
+
+            counter += 1;
+        }
+
+        Ok(())
+    }
+
+}
+
+impl Author {
+    /// Returns Some(Author) if the `data` has did, handle, displayName, and optionally pronouns
+    /// fields. For Bluesky, expects `data` to be the data in the `author` field.
+    fn get_author(data: &Value) -> Result<Author, anyhow::Error> {
+        // Get each component.
+        // Todo
+        let author_did = get_required_text_field(data, "did")?;
+
+        let author_handle = get_required_text_field(data, "handle")?;
+
+        let author_display_name = get_required_text_field(data, "displayName")?;
+
+        let author_pronouns = data
+            .get("pronouns")
+            .map(|x| x.to_string()
+                .trim_prefix("\"")
+                .trim_suffix("\"")
+                .to_owned());
+
+        // Wrap into struct.
+        Ok(Author {
+            did: author_did, 
+            handle: author_handle, 
+            display_name: author_display_name, 
+            pronouns: author_pronouns})
+    }
+}
+
+impl Embed {
+    /// Returns a Vec<Embed::Image> from Bluesky json data. Requires an array of elements with
+    /// "alt" and "fullsize" fields.
+    fn get_images(data: &Value) -> Result<Vec<Embed>, anyhow::Error> {
+        let mut images: Vec<ImageData> = Vec::new();
+
+        let mut image_index = 0;
+
+        while let Some(image) = data.get(image_index) {
+
+            let fullsize = get_required_text_field(image, "fullsize")?;
+
+            let alt = get_optional_text_field(image, "alt");
+
+            let new_image = ImageData {alt_text: alt, fullsize};
+
+            images.push(new_image);
+
+            image_index += 1;
+        }
+
+        let embeds: Vec<Embed> = images.into_iter().map(|x| Embed::Image(x)).collect();
+
+        return Ok(embeds);
+    }
+}
+
+fn get_required_text_field(data: &Value, fieldname: &str) -> Result<String, anyhow::Error> {
+    Ok(data
+        .get(fieldname)
+        .ok_or_else(|| anyhow!("No {fieldname} found."))?
+        .to_string()
+        .trim_prefix("\"")
+        .trim_suffix("\"")
+        .to_owned())
+}
+
+fn get_optional_text_field(data: &Value, fieldname: &str) -> Option<String> {
+    let field = data
+        .get(fieldname)
+        .map(|x| x.to_string()
+            .trim_prefix("\"")
+            .trim_suffix("\"")
+            .to_owned())?;
+
+    if field.is_empty() {
+        return None;
+    } else {
+        return Some(field);
+    }
 }
