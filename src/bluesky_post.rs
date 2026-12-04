@@ -2,6 +2,7 @@ use reqwest::{Response, Client};
 use serde_json::Value;
 use anyhow::anyhow;
 use crate::image_download::write_image;
+use crate::cid_list::CidList;
 
 #[derive(Debug)]
 pub struct BlueskyPost {
@@ -100,30 +101,50 @@ impl BlueskyPost {
         let images = self.get_images();
 
         let add_counter = images.len() > 1;
-        let mut counter = 0;
+        let mut counter = {
+            if add_counter {
+                Some(0 as usize)
+            } else {
+                None
+            }
+        };
+
+        let mut cid_list = CidList::build();
 
         for image in images {
-            let mut filename: String;
 
-            if let Some(alt) = &image.alt_text {
-                // filename = format!("{}/{}", self.author.handle, alt);
-                filename = format!("{alt}");
-            } else {
-                // filename = format!("{}/{}", self.author.handle, self.cid);
-                filename = format!("{}", self.cid);
+            let filename = self.get_filename(image, counter);
+
+            if !cid_list.contains(&self.cid) {
+                write_image(cli, &image.fullsize, &filename).await?;
             }
 
-            if add_counter {
-                filename = format!("{}_{:02}", filename, counter);
+            if let Some(x) = &mut counter {
+                *x += 1;
             }
+        }
 
-            println!("Writing image with filename: {}", &filename);
-            write_image(cli, &image.fullsize, &filename).await?;
-
-            counter += 1;
+        if !cid_list.contains(&self.cid) {
+            cid_list.add(self.cid.to_owned());
         }
 
         Ok(())
+    }
+
+    fn get_filename(&self, image: &ImageData, counter: Option<usize>) -> String {
+        let mut filename = String::from("images");
+
+        if let Some(alt) = &image.alt_text {
+            filename = format!("{filename}/{:.60}", alt);
+        } else {
+            filename = format!("{filename}/{}", self.cid);
+        }
+
+        if let Some(x) = counter {
+            filename = format!("{}_{:02}", filename, x);
+        }   
+
+        filename
     }
 
 }
@@ -133,19 +154,14 @@ impl Author {
     /// fields. For Bluesky, expects `data` to be the data in the `author` field.
     fn get_author(data: &Value) -> Result<Author, anyhow::Error> {
         // Get each component.
-        // Todo
+        // Todo: Add bio.
         let author_did = get_required_text_field(data, "did")?;
 
         let author_handle = get_required_text_field(data, "handle")?;
 
         let author_display_name = get_required_text_field(data, "displayName")?;
 
-        let author_pronouns = data
-            .get("pronouns")
-            .map(|x| x.to_string()
-                .trim_prefix("\"")
-                .trim_suffix("\"")
-                .to_owned());
+        let author_pronouns = get_optional_text_field(data, "pronouns");
 
         // Wrap into struct.
         Ok(Author {
@@ -162,10 +178,11 @@ impl Embed {
     fn get_images(data: &Value) -> Result<Vec<Embed>, anyhow::Error> {
         let mut images: Vec<ImageData> = Vec::new();
 
-        let mut image_index = 0;
+        let mut image_index = 0; // Current image in the post.
 
+        // While `data` still has the field `image_index`. ~Loop over all images.
         while let Some(image) = data.get(image_index) {
-
+            // Get fields and add to vector.
             let fullsize = get_required_text_field(image, "fullsize")?;
 
             let alt = get_optional_text_field(image, "alt");
@@ -177,22 +194,25 @@ impl Embed {
             image_index += 1;
         }
 
+        // Map to Vec<Embed>.
         let embeds: Vec<Embed> = images.into_iter().map(|x| Embed::Image(x)).collect();
 
         return Ok(embeds);
     }
 }
 
+// Returns Ok(value) if the field `fieldname` exists in `data`, otherwise propagates an error.
 fn get_required_text_field(data: &Value, fieldname: &str) -> Result<String, anyhow::Error> {
     Ok(data
         .get(fieldname)
-        .ok_or_else(|| anyhow!("No {fieldname} found."))?
-        .to_string()
-        .trim_prefix("\"")
+        .ok_or_else(|| anyhow!("No {fieldname} found."))? // Error out if not found.
+        .to_string() // Get string from field value.
+        .trim_prefix("\"") // Strip starting and ending quotes.
         .trim_suffix("\"")
         .to_owned())
 }
 
+// Returns Some(value) if the field `fieldname` exists in `data`, otherwise None.
 fn get_optional_text_field(data: &Value, fieldname: &str) -> Option<String> {
     let field = data
         .get(fieldname)
@@ -201,7 +221,7 @@ fn get_optional_text_field(data: &Value, fieldname: &str) -> Option<String> {
             .trim_suffix("\"")
             .to_owned())?;
 
-    if field.is_empty() {
+    if field.is_empty() { // Return none if the field is the empty string.
         return None;
     } else {
         return Some(field);

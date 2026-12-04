@@ -17,6 +17,7 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<(), 
     let b = res.bytes().await?;
     let file = format!("{filename}.{extension}");
 
+    println!("Writing image with filename: {}", &filename);
     // Write the data to a file
     tokio::fs::write(file, b).await?;
 
