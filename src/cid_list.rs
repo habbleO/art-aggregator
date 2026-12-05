@@ -6,7 +6,7 @@ use std::io;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct CidList {
-    data: Vec<String> 
+    data: Vec<String>,
 }
 
 impl CidList {
@@ -15,25 +15,24 @@ impl CidList {
     /// Returns a new CidList using data from Self::CIDS_FILE.
     pub fn build() -> Self {
         // If this is the first time a CidList has been built, create the file.
-        let _  = ensure_file_exists(Self::CIDS_FILE);
+        let _ = ensure_file_exists(Self::CIDS_FILE);
 
         // Try to read the file. Todo: fail gracefully if the read fails instead of defaulting to
         // an empty string.
-        let file_text = std::fs::read_to_string(Self::CIDS_FILE)
-            .unwrap_or(String::from(""));
+        let file_text = std::fs::read_to_string(Self::CIDS_FILE).unwrap_or(String::from(""));
 
         // Try to parse into a CidList
         let result: Result<CidList, _> = serde_json::from_str(&file_text);
 
-        // If successful, return the CidList. If not successful, overwrite the file and and create 
+        // If successful, return the CidList. If not successful, overwrite the file and and create
         // a new CidList.
         match result {
-            Ok(res) => return res,
+            Ok(res) => res,
             Err(_) => {
-                let new = CidList {data: Vec::new()};
+                let new = CidList { data: Vec::new() };
                 let serialized = to_string_pretty(&new).unwrap();
                 let _ = std::fs::write(Self::CIDS_FILE, serialized);
-                return new;
+                new
             }
         }
     }
@@ -51,7 +50,6 @@ impl CidList {
         self.data.push(new);
 
         self.update_file()
-
     }
 
     /// Checks if the CidList contains a given CID.
@@ -63,9 +61,6 @@ impl CidList {
 /// Creates a new file if it does not already exist.
 /// Todo: Double check this function.
 fn ensure_file_exists(path: &str) -> io::Result<()> {
-    OpenOptions::new()
-        .write(true)
-        .create(true)
-        .open(path)?;
+    OpenOptions::new().write(true).create(true).open(path)?;
     Ok(())
 }
