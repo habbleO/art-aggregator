@@ -8,6 +8,7 @@ use serde_json::Value;
 /// text or embeds, if there are any. In the future, links to reposts/next post in the thread are
 /// planned.
 #[derive(Debug)]
+#[allow(dead_code)]
 pub struct BlueskyPost {
     uri: String,
     cid: String,
@@ -19,10 +20,11 @@ pub struct BlueskyPost {
 /// Post containing a Bluesky user's data. Currently stores the DID (unique identifier), handle,
 /// display name, and pronouns, if they have been set.
 #[derive(Debug)]
+#[allow(dead_code)]
 pub struct Author {
     did: String,
     handle: String,
-    display_name: String,
+    display_name: Option<String>,
     pronouns: Option<String>,
 }
 
@@ -140,7 +142,9 @@ impl BlueskyPost {
             // So check if it contains &self.cid once, and return early if true.
             if !cid_list.contains(&self.cid) {
                 let filename = self.get_filename(image, counter);
-                write_image(cli, &image.fullsize, &filename).await?;
+                println!("Writing image with filename {filename}.");
+                let written = write_image(cli, &image.fullsize, &filename).await?;
+                println!("Wrote: {written}.")
             }
 
             // Only update the counter if it is Some(x).
@@ -150,22 +154,24 @@ impl BlueskyPost {
         }
 
         if !cid_list.contains(&self.cid) {
-            cid_list.add(self.cid.to_owned());
+            cid_list.add(self.cid.to_owned())?;
         }
 
         Ok(())
     }
 
     /// Returns the filename (minus the extension) for a given &ImageData and an optional number
-    /// suffix. If there is any alt text, that is used in the filename, truncated to 60 characters.
-    /// If there is not, the post's CID is used instead. The counter suffix is added at the end if
-    /// needed. Currently does not check that the filename is not taken, but this is planned for
-    /// the future. Todo: Implement this and change the filename if needed.
+    /// suffix. If there is any ascii alphanumeric alt text, it is truncated to Embed::MAX_ALT_LEN 
+    /// characters and used for the filename. If there is not, the post's CID is used instead. The 
+    /// counter suffix is added at the end if needed. Currently does not check that the filename 
+    /// is not taken, but this is planned for the future. Todo: Implement this and change the 
+    /// filename if needed.
     fn get_filename(&self, image: &ImageData, counter: Option<usize>) -> String {
         let mut filename = String::from("images");
 
-        if let Some(alt) = &image.alt_text {
-            filename = format!("{filename}/{:.60}", alt);
+        if let Some(alt) = image.alt_text.as_deref().and_then(Embed::sanitize_alt_text) {
+            
+            filename = format!("{filename}/{alt}");
         } else {
             filename = format!("{filename}/{}", self.cid);
         }
@@ -179,8 +185,9 @@ impl BlueskyPost {
 }
 
 impl Author {
-    /// Returns Some(Author) if the `data` has did, handle, displayName, and optionally pronouns
-    /// fields. For Bluesky, expects `data` to be the data in the `author` field.
+    /// Returns Ok(Author) if the `data` has did, handle, and optionally displayName and pronouns
+    /// fields. For Bluesky, expects `data` to be the data in the `author` field. Errors if there
+    /// is no "did" or "handle" field, since those are required.
     fn get_author(data: &Value) -> Result<Author, anyhow::Error> {
         // Get each component.
         // Todo: Add bio.
@@ -188,7 +195,7 @@ impl Author {
 
         let author_handle = get_required_text_field(data, "handle")?;
 
-        let author_display_name = get_required_text_field(data, "displayName")?;
+        let author_display_name = get_optional_text_field(data, "displayName");
 
         let author_pronouns = get_optional_text_field(data, "pronouns");
 
@@ -203,6 +210,8 @@ impl Author {
 }
 
 impl Embed {
+    const MAX_ALT_LEN: usize = 60;
+
     /// Returns a Vec<Embed::Image> from Bluesky json data. Requires an array of elements with
     /// "alt" and "fullsize" fields.
     fn get_images(data: &Value) -> Result<Vec<Embed>, anyhow::Error> {
@@ -232,30 +241,58 @@ impl Embed {
 
         Ok(embeds)
     }
-}
 
-/// Returns Ok(value) if the field `fieldname` exists in `data`, otherwise propagates an error.
-fn get_required_text_field(data: &Value, fieldname: &str) -> Result<String, anyhow::Error> {
-    Ok(data
-        .get(fieldname)
-        .ok_or_else(|| anyhow!("No {fieldname} found."))? // Error out if not found.
-        .to_string() // Get string from field value.
-        .trim_prefix("\"") // Strip starting and ending quotes.
-        .trim_suffix("\"")
-        .to_owned())
-}
+    /// Returns the sanitized version of a string that is safe for filenames. If the alt text
+    /// contains no (ascii) alphanumeric characters, returns None. Otherwise, returns a string with
+    /// all non-ascii alphanumeric characters turned into '_', and truncated to Self::MAX_ALT_LEN 
+    /// characters (default is 60). Sequences of invalid characters are replaced by only one 
+    /// underscore, so "hi!! hello" becomes "hi_hello". Also truncates final invalid characters, 
+    /// so "hi!!" becomes "hi". Turns all uppercase characters into lowercase, so 
+    /// "Hi" becomes "hi". Leading invalid characters are also removed, so "!!hi" becomes "hi".
+    fn sanitize_alt_text(alt: &str) -> Option<String> {
+        let mut result = String::new();
 
-/// Returns Some(value) if the field `fieldname` exists in `data`, otherwise None. Todo: needs
-/// to also work if the field is absent entirely.
-fn get_optional_text_field(data: &Value, fieldname: &str) -> Option<String> {
-    let field = data
-        .get(fieldname)
-        .map(|x| x.to_string().trim_prefix("\"").trim_suffix("\"").to_owned())?;
+        for c in alt.chars() {
+            if c.is_ascii_alphanumeric() {
+                // Push if the char is alphanumeric and ascii, and make it lowercase.
+                result.push(c.to_ascii_lowercase());
+            } else if !result.is_empty() && !result.ends_with('_') {
+                // Only push an '_' if the previous character wasn't an underscore and the result
+                // isn't empty.
+                result.push('_');
+            }
 
-    if field.is_empty() {
-        // Return none if the field is the empty string.
-        None
-    } else {
-        Some(field)
+            if result.len() >= Self::MAX_ALT_LEN {
+                break;
+            }
+        }
+
+        // Truncate trailing '_'.
+        result.truncate(result.trim_end_matches('_').len());
+
+        // If empty, return None.
+        if !result.is_empty() {
+            Some(result)
+        } else {
+            None
+        }
     }
+}
+
+/// Returns Ok(value) if the string field `fieldname` exists in `data`, otherwise propagates an
+/// error, including if the field is not a string, is null, or is empty..
+fn get_required_text_field(data: &Value, fieldname: &str) -> Result<String, anyhow::Error> {
+    data.get(fieldname)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| anyhow!("No {fieldname} found or not a string."))
+}
+
+/// Returns Some(value) if the string field `fieldname` exists in `data`, otherwise None. Also
+/// returns None if the field is the empty string, null, or the wrong type.
+fn get_optional_text_field(data: &Value, fieldname: &str) -> Option<String> {
+    data.get(fieldname)
+        .and_then(Value::as_str)
+        .filter(|x| !x.is_empty())
+        .map(str::to_owned)
 }

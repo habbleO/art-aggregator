@@ -1,10 +1,8 @@
 ## Todo:
 
 ### File Writing:
-- Make writing a file check if a file with that name exists, and not overwrite it if it does. The
-  new file should have [filename] (01).[extension] if there is already a file with the same name.
 - Make writing a file go to images/[handle]/[filename]
-- Make sure filenames remove bad characters like newlines and tabs.
+- Make sure multiple images from one post appear adjacent and in order on disk.
 
 ### Docs and Testing:
 - Add more documentation comments and inline comments.

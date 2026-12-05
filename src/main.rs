@@ -1,8 +1,6 @@
 mod cid_list;
 mod image_download;
 mod json;
-
-#[allow(unused)]
 mod bluesky_post;
 
 use reqwest::{Client, Response};
