@@ -4,6 +4,9 @@ use anyhow::anyhow;
 use crate::image_download::write_image;
 use crate::cid_list::CidList;
 
+/// Top-Level struct representing a Bluesky Post. It stores the post's URI, CID, author, and
+/// text or embeds, if there are any. In the future, links to reposts/next post in the thread are
+/// planned.
 #[derive(Debug)]
 pub struct BlueskyPost {
     uri: String,
@@ -13,6 +16,8 @@ pub struct BlueskyPost {
     embeds: Vec<Embed>,
 }
 
+/// Post containing a Bluesky user's data. Currently stores the DID (unique identifier), handle,
+/// display name, and pronouns, if they have been set.
 #[derive(Debug)]
 pub struct Author {
     did: String,
@@ -21,12 +26,17 @@ pub struct Author {
     pronouns: Option<String>
 }
 
+/// Enum of all different post embed types currently supported. Currently, that only includes
+/// images.
 #[derive(Debug)]
 pub enum Embed {
     Image(ImageData)
 }
 
-
+/// Struct to represent the data currently stored for an image in bluesky. Instead of storing
+/// the raw bytes of the image, or a file, it stores a link to the image, which is on bluesky's
+/// servers. That link can then be used to download the image. The struct also stores the alt text, 
+/// if there is any.
 #[derive(Debug)]
 pub struct ImageData {
     fullsize: String,
@@ -34,17 +44,23 @@ pub struct ImageData {
 }
 
 impl BlueskyPost {
+    /// Using a Response object to getAuthorFeed, returns Ok(Vec<BlueskyPost>) if that Response 
+    /// can be parsed into posts. Returns an error if that is not possible, such as if the format
+    /// is wrong or if required fields (like the author or CID) are missing.
     pub async fn get_posts(res: Response) -> Result<Vec<Self>, anyhow::Error> {
         let mut result: Vec<BlueskyPost> = Vec::new();
 
         let as_json: Value = res.json().await?;
 
+        // Feed stores all the posts in the request (required).
         let feed = as_json
             .get("feed")
             .ok_or_else(|| anyhow!("No feed field in response."))?;
 
+        // Current post.
         let mut current_index: usize = 0;
 
+        // Loop over al posts in `feed`.
         while let Some(post) = feed.get(current_index)
             .and_then(|x| x.get("post")) {
 
@@ -52,6 +68,8 @@ impl BlueskyPost {
             
             let cid: String = get_required_text_field(post, "cid")?;
 
+            // Todo: Make a Value -> Value function for parsing required fields. It should probably 
+            // be able to use .and_then() to parse multiple fields at once.
             let author_data = post
                 .get("author")
                 .ok_or_else(|| anyhow!("No author found."))?;
@@ -85,11 +103,13 @@ impl BlueskyPost {
         return Ok(result);
     }
 
+    /// Returns a Vec of all the image embeds in this post, stored as ImageData. Returns an empty 
+    /// vector if there are no images in the post.
     fn get_images(&self) -> Vec<&ImageData> {
         let mut result: Vec<&ImageData> = Vec::new();
 
         for image in &self.embeds {
-            match image {
+            match image { // Todo: add more match arms when more data types are supported.
                 Embed::Image(data) => result.push(data),
             }
         }
@@ -97,10 +117,14 @@ impl BlueskyPost {
         return result;
     }
 
+    /// Stores all the images in this post onto disk. Automatically checks if the post has already 
+    /// been stored, and generates an automatic filename for the post (though some aspects of 
+    /// this are a work in progress).
     pub async fn store_images(&self, cli: &Client) -> Result<(), anyhow::Error>{
         let images = self.get_images();
 
         let add_counter = images.len() > 1;
+        // Need to do this for counter because get_filename() expects an Option<usize>.
         let mut counter = {
             if add_counter {
                 Some(0 as usize)
@@ -109,16 +133,20 @@ impl BlueskyPost {
             }
         };
 
+        // CidList is a data structure that is always synced with a file, so the list of all 
+        // currently recorded posts is persistent.
         let mut cid_list = CidList::build();
 
         for image in images {
-
-            let filename = self.get_filename(image, counter);
-
+            // Only write the image if it is not currently contained in CidList.
+            // Todo: Change this so that it is a guard instead of checking twice.
+            // So check if it contains &self.cid once, and return early if true.
             if !cid_list.contains(&self.cid) {
+                let filename = self.get_filename(image, counter);
                 write_image(cli, &image.fullsize, &filename).await?;
             }
 
+            // Only update the counter if it is Some(x).
             if let Some(x) = &mut counter {
                 *x += 1;
             }
@@ -131,6 +159,11 @@ impl BlueskyPost {
         Ok(())
     }
 
+    /// Returns the filename (minus the extension) for a given &ImageData and an optional number 
+    /// suffix. If there is any alt text, that is used in the filename, truncated to 60 characters. 
+    /// If there is not, the post's CID is used instead. The counter suffix is added at the end if 
+    /// needed. Currently does not check that the filename is not taken, but this is planned for 
+    /// the future. Todo: Implement this and change the filename if needed.
     fn get_filename(&self, image: &ImageData, counter: Option<usize>) -> String {
         let mut filename = String::from("images");
 
@@ -201,7 +234,7 @@ impl Embed {
     }
 }
 
-// Returns Ok(value) if the field `fieldname` exists in `data`, otherwise propagates an error.
+/// Returns Ok(value) if the field `fieldname` exists in `data`, otherwise propagates an error.
 fn get_required_text_field(data: &Value, fieldname: &str) -> Result<String, anyhow::Error> {
     Ok(data
         .get(fieldname)
@@ -212,7 +245,8 @@ fn get_required_text_field(data: &Value, fieldname: &str) -> Result<String, anyh
         .to_owned())
 }
 
-// Returns Some(value) if the field `fieldname` exists in `data`, otherwise None.
+/// Returns Some(value) if the field `fieldname` exists in `data`, otherwise None. Todo: needs 
+/// to also work if the field is absent entirely.
 fn get_optional_text_field(data: &Value, fieldname: &str) -> Option<String> {
     let field = data
         .get(fieldname)

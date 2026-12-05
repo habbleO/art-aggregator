@@ -8,7 +8,7 @@
 
 ### Docs and Testing:
 - Add more documentation comments and inline comments.
-- Add unit testing.
+- Add unit testing. (HIGH PRIORITY)
   - For network based functions, use a separate (sample) response to avoid tests failing offline.
 
 ### Features
@@ -20,6 +20,7 @@
 - Add support for only downloading images from the account itself, instead of reposts from other
   accounts.
 - Add video support.
+- Add support for other methods of downloading, such as linking a specific post.
 
 ### Distant features
 - Add support for other websites (Tumblr, Twitter, etc.).

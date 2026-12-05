@@ -69,16 +69,15 @@ impl AuthorFeedRequest {
 }
 
 fn setup() {
-    // Todo: add use for this. Check if a path already exists before overwriting it.
     let _ = std::fs::File::create_new(cid_list::CidList::CIDS_FILE);
 }
 
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
-
-    setup(); // Currently unused.
+    setup();
     
+    // New request client.
     let cli = Client::new();
 
     let res = AuthorFeedRequest::build_simple("nthcircle.bsky.social", None);

@@ -12,15 +12,21 @@ pub struct CidList {
 impl CidList {
     pub const CIDS_FILE: &str = "cids.json";
 
+    /// Returns a new CidList using data from Self::CIDS_FILE.
     pub fn build() -> Self {
-
+        // If this is the first time a CidList has been built, create the file.
         let _  = ensure_file_exists(Self::CIDS_FILE);
 
+        // Try to read the file. Todo: fail gracefully if the read fails instead of defaulting to
+        // an empty string.
         let file_text = std::fs::read_to_string(Self::CIDS_FILE)
             .unwrap_or(String::from(""));
 
+        // Try to parse into a CidList
         let result: Result<CidList, _> = serde_json::from_str(&file_text);
 
+        // If successful, return the CidList. If not successful, overwrite the file and and create 
+        // a new CidList.
         match result {
             Ok(res) => return res,
             Err(_) => {
@@ -32,6 +38,7 @@ impl CidList {
         }
     }
 
+    /// Whenever something is added to the CidList, sync the file with the instance.
     pub fn update_file(&self) -> Result<(), anyhow::Error> {
         let serialized = to_string_pretty(&self)?;
         std::fs::write(Self::CIDS_FILE, serialized)?;
@@ -39,6 +46,7 @@ impl CidList {
         Ok(())
     }
 
+    /// Adds a new element to the CidList. May error if syncing it to Self::CIDS_FILE fails.
     pub fn add(&mut self, new: String) -> Result<(), anyhow::Error> {
         self.data.push(new);
 
@@ -46,12 +54,14 @@ impl CidList {
 
     }
 
+    /// Checks if the CidList contains a given CID.
     pub fn contains(&self, query: &str) -> bool {
         self.data.contains(&query.to_owned())
     }
 }
 
-/// Double check this function.
+/// Creates a new file if it does not already exist.
+/// Todo: Double check this function.
 fn ensure_file_exists(path: &str) -> io::Result<()> {
     OpenOptions::new()
         .write(true)
