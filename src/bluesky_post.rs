@@ -45,11 +45,14 @@ pub struct ImageData {
     alt_text: Option<String>,
 }
 
+#[derive(Debug)]
+pub struct Cursor(pub String);
+
 impl BlueskyPost {
     /// Using a Response object to getAuthorFeed, returns Ok(Vec<BlueskyPost>) if that Response
     /// can be parsed into posts. Returns an error if that is not possible, such as if the format
     /// is wrong or if required fields (like the author or CID) are missing.
-    pub async fn get_posts(res: Response) -> Result<Vec<Self>, anyhow::Error> {
+    pub async fn get_posts(res: Response) -> Result<(Vec<Self>, Cursor), anyhow::Error> {
         let mut result: Vec<BlueskyPost> = Vec::new();
 
         let as_json: Value = res.json().await?;
@@ -58,6 +61,8 @@ impl BlueskyPost {
         let feed = as_json
             .get("feed")
             .ok_or_else(|| anyhow!("No feed field in response."))?;
+
+        let cursor = Cursor(get_required_text_field(&as_json, "cursor")?);
 
         // Current post.
         let mut current_index: usize = 0;
@@ -104,7 +109,7 @@ impl BlueskyPost {
             current_index += 1;
         }
 
-        Ok(result)
+        Ok((result, cursor))
     }
 
     /// Returns a Vec of all the image embeds in this post, stored as ImageData. Returns an empty

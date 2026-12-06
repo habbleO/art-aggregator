@@ -1,6 +1,8 @@
 use reqwest::{Client, Response, header::HeaderMap};
 use bytes::Bytes;
 use std::io::ErrorKind;
+use std::path::Path;
+use tokio::fs::File;
 use tokio::fs::OpenOptions;
 use tokio::io::AsyncWriteExt;
 use anyhow::anyhow;
@@ -16,6 +18,13 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<Stri
 
     let (b, extension) = fetch_image_data(res).await?;
 
+    let parent = Path::new(filename).parent();
+
+    match parent {
+        Some(p) => tokio::fs::create_dir_all(p).await?,
+        None => {}
+    }
+
     for attempt in 0..MAX_FILE_NAME_ATTEMPTS {
         let file = candidate_file_name(filename, extension, attempt);
 
@@ -27,21 +36,26 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<Stri
             .await;
 
         // If the file opens okay, put it into `handle`. Otherwise, propagate the error.
-        let mut handle = match result {
+        let handle = match result {
             Ok(f) => f,
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.into()),
         };
 
-        // Write to the file.
-        handle.write_all(&b).await?;
-        // Flush the output before returning.
-        handle.flush().await?;
+        // Result of writing the file to disk.
+        let write_result = write_and_flush(handle, &b).await;
+
+        // If the write failed, remove the partially written file (so it does not seem to be takem) 
+        // and report the writing error.
+        if let Err(e) = write_result {
+            let _ = tokio::fs::remove_file(file).await;
+            return Err(e.into())
+        }
 
         return Ok(file);
     }
 
-    Err(anyhow!(format!("Failed to write file after {MAX_FILE_NAME_ATTEMPTS} attempts.")))
+    Err(anyhow!("Failed to write file {filename} after {MAX_FILE_NAME_ATTEMPTS} attempts."))
 }
 
 /// Uses a Response's HeaderMap to determine the extension of it's file. Does not add the leading 
@@ -99,4 +113,13 @@ fn candidate_file_name(handle: &str, ext: Option<&str>, attempt: usize) -> Strin
         0 => format!("{handle}{extension}"),
         _ => format!("{handle} ({attempt:02}){extension}")
     }
+}
+
+/// Writes the bytes `b` to file `f`, propagating any errors to the caller. If the write fails, 
+/// the buffer is never flushed.
+async fn write_and_flush(mut f: File, b: &[u8]) -> std::io::Result<()> {
+    // Write to the file.
+    f.write_all(&b).await?;
+    // Flush the output before returning.
+    f.flush().await
 }

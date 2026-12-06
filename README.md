@@ -3,6 +3,10 @@
 ### File Writing:
 - Make writing a file go to images/[handle]/[filename]
 - Make sure multiple images from one post appear adjacent and in order on disk.
+- Currently, if the program is stopped after writing one image in a post, but not the other, then 
+  upon rewrite, the first image will be written to again, before continuing on to the second one. 
+  This isn't bad on its own, but it would be nice to also check if each individual image has been 
+  written to. Each image should have a unique identifier, so that may (hopefully) be possible.
 
 ### Docs and Testing:
 - Add more documentation comments and inline comments.
@@ -13,7 +17,8 @@
 - Add a FeedCrawler struct that automatically updates the cursor and can support making multiple
   requests.
 - Add multithreading.
-- Improve error handling and graceful shutdown.
+- Improve error handling and graceful shutdown, including not completely failing on a recoverable 
+  error.
 - Add support for downloading images from reposts/in threads.
 - Add support for only downloading images from the account itself, instead of reposts from other
   accounts.
