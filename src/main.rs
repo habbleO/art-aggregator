@@ -7,20 +7,23 @@ mod author_feed_crawler;
 
 use crate::author_feed_crawler::AuthorFeedCrawler;
 
-fn setup() {
-    let _ = std::fs::File::create_new(cid_list::CidList::CIDS_FILE);
-}
+/// Setup all files and things needed for things to work. Currently unused
+fn setup() {}
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
     setup();
 
-    let mut crawler = AuthorFeedCrawler::new("nthcircle.bsky.social");
+    // Crawler to repeatedly request posts.
+    let mut crawler = AuthorFeedCrawler::new("nthcircle.bsky.social")?;
 
-    for _ in 0..2 {
+    for _ in 0..6 {
         crawler.crawl().await?;
-        std::thread::sleep(std::time::Duration::from_secs(3));
+        println!("Finished crawl.");
+        std::thread::sleep(std::time::Duration::from_secs(1));
     }
+
+    println!("Done!");
 
     Ok(())
 }

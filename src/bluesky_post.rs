@@ -130,17 +130,13 @@ impl BlueskyPost {
     /// Stores all the images in this post onto disk. Automatically checks if the post has already
     /// been stored, and generates an automatic filename for the post (though some aspects of
     /// this are a work in progress).
-    pub async fn store_images(&self, cli: &Client) -> Result<(), anyhow::Error> {
+    pub async fn store_images(&self, cli: &Client, cid_list: &mut CidList) -> Result<(), anyhow::Error> {
         let images = self.get_images();
 
         let add_counter = images.len() > 1;
         // Need to do this for counter because get_filename() expects an Option<usize>.
         let mut counter = { if add_counter { Some(0_usize) } else { None } };
-
-        // CidList is a data structure that is always synced with a file, so the list of all
-        // currently recorded posts is persistent.
-        let mut cid_list = CidList::build();
-
+        
         for image in images {
             // Only write the image if it is not currently contained in CidList.
             // Todo: Change this so that it is a guard instead of checking twice.

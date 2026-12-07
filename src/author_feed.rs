@@ -11,7 +11,7 @@ pub struct AuthorFeedRequest {
 
 impl AuthorFeedRequest {
     /// Default post limit for an author feed request
-    pub const DEFAULT_LIMIT: u8 = 15;
+    pub const DEFAULT_LIMIT: u8 = 3;
 
     /// Constructs a new request with the given author, limit, cursor, and filter
     /// Fails if limit is greater than 100.

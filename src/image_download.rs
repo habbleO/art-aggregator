@@ -16,16 +16,21 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<Stri
     // Get the response from the url.
     let res = cli.get(url).send().await?;
 
+    // Fetch the image bytes and extension.
     let (b, extension) = fetch_image_data(res).await?;
 
+    // Filepath parent (such as `images/`)
     let parent = Path::new(filename).parent();
 
+    // Create the parent if not done already.
     match parent {
         Some(p) => tokio::fs::create_dir_all(p).await?,
         None => {}
     }
 
+    // Only try so many attempts before failing.
     for attempt in 0..MAX_FILE_NAME_ATTEMPTS {
+        // Candidate file name, [filename] ([attempt]).[extension].
         let file = candidate_file_name(filename, extension, attempt);
 
         // Create a new file if it doesn't exist, or error if it does.
@@ -35,7 +40,8 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<Stri
             .open(&file)
             .await;
 
-        // If the file opens okay, put it into `handle`. Otherwise, propagate the error.
+        // If the file opens okay, put it into `handle`. Otherwise, if it already exists, go to the 
+        // next attempt. If there is some other problem, propagate the error.
         let handle = match result {
             Ok(f) => f,
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
@@ -51,10 +57,10 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<Stri
             let _ = tokio::fs::remove_file(file).await;
             return Err(e.into())
         }
-
         return Ok(file);
     }
 
+    // If all attempts fail, report that.
     Err(anyhow!("Failed to write file {filename} after {MAX_FILE_NAME_ATTEMPTS} attempts."))
 }
 
@@ -76,6 +82,7 @@ fn get_file_extension(txt: &str) -> Option<&'static str> {
                             .trim()
                             .to_ascii_lowercase();
     
+    // Currently supported file extensions.
     match extension.as_str() {
         "image/jpeg" => Some("jpeg"),
         "image/png"  => Some("png"),

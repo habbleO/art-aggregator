@@ -1,19 +1,22 @@
 use reqwest::{Client, Response};
 use crate::author_feed::AuthorFeedRequest;
 use crate::bluesky_post::{BlueskyPost, Cursor};
+use crate::cid_list::{CidList};
 
 pub struct AuthorFeedCrawler {
     author: String,
     cursor: Cursor,
     client: Client,
+    cid_list: CidList,
 }
 
 impl AuthorFeedCrawler {
-    pub fn new(handle: &str) -> Self {
-        Self {
+    pub fn new(handle: &str) -> Result<Self, anyhow::Error> {
+        Ok(Self {
             author: handle.to_owned(), 
             cursor: Cursor(String::new()), 
-            client: Client::new()}
+            client: Client::new(),
+            cid_list: CidList::build_default()?})
     }
 
     async fn get_response(&self) -> Result<Response, anyhow::Error> {
@@ -22,24 +25,32 @@ impl AuthorFeedCrawler {
         res.get_author_feed(&self.client).await
     }
 
-    async fn save_embeds(&mut self, res: Response) -> Result<(), anyhow::Error> {
-        let (posts, cursor) = BlueskyPost::get_posts(res).await?;
+    async fn get_posts(&self, res: Response) -> Result<(Vec<BlueskyPost>, Cursor), anyhow::Error> {
+        BlueskyPost::get_posts(res).await
+    }
 
-        println!("Cursor is {cursor:?}");
-        self.cursor = cursor;
-
+    async fn save_embeds(&mut self, posts: Vec<&BlueskyPost>) -> Result<(), anyhow::Error> {
+        
         for post in &posts {
-            post.store_images(&self.client).await?;
+            post.store_images(&self.client, &mut self.cid_list).await?;
         }
 
         Ok(())
+    }
+
+    fn update_cursor(&mut self, cursor: Cursor) {
+        self.cursor = cursor;
     }
 
     pub async fn crawl(&mut self) -> Result<(), anyhow::Error> {
         println!("Requesting.");
         let res = self.get_response().await?;
         println!("Got response.");
-        self.save_embeds(res).await?;
+
+        let (posts, cursor) = self.get_posts(res).await?;
+
+        self.update_cursor(cursor);
+        self.save_embeds(posts.iter().collect()).await?;
 
         Ok(())
     }
