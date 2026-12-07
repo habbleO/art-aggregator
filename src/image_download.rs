@@ -1,16 +1,16 @@
-use reqwest::{Client, Response, header::HeaderMap};
+use anyhow::anyhow;
 use bytes::Bytes;
+use reqwest::{Client, Response, header::HeaderMap};
 use std::io::ErrorKind;
 use std::path::Path;
 use tokio::fs::File;
 use tokio::fs::OpenOptions;
 use tokio::io::AsyncWriteExt;
-use anyhow::anyhow;
 
 pub const MAX_FILE_NAME_ATTEMPTS: usize = 1000;
 
 /// Writes the image at `url` to a file with `filename`. Uses the GET request headers to
-/// determine the file extension. Returns the name of the written file. If there is some IO error, 
+/// determine the file extension. Returns the name of the written file. If there is some IO error,
 /// or writing fails after MAX_FILE_NAME_ATTEMPTS writes, then an error is propagated.
 pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<String, anyhow::Error> {
     // Get the response from the url.
@@ -23,9 +23,8 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<Stri
     let parent = Path::new(filename).parent();
 
     // Create the parent if not done already.
-    match parent {
-        Some(p) => tokio::fs::create_dir_all(p).await?,
-        None => {}
+    if let Some(p) = parent {
+        tokio::fs::create_dir_all(p).await?;
     }
 
     // Only try so many attempts before failing.
@@ -40,7 +39,7 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<Stri
             .open(&file)
             .await;
 
-        // If the file opens okay, put it into `handle`. Otherwise, if it already exists, go to the 
+        // If the file opens okay, put it into `handle`. Otherwise, if it already exists, go to the
         // next attempt. If there is some other problem, propagate the error.
         let handle = match result {
             Ok(f) => f,
@@ -51,45 +50,48 @@ pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<Stri
         // Result of writing the file to disk.
         let write_result = write_and_flush(handle, &b).await;
 
-        // If the write failed, remove the partially written file (so it does not seem to be takem) 
+        // If the write failed, remove the partially written file (so it does not seem to be takem)
         // and report the writing error.
         if let Err(e) = write_result {
             let _ = tokio::fs::remove_file(file).await;
-            return Err(e.into())
+            return Err(e.into());
         }
         return Ok(file);
     }
 
     // If all attempts fail, report that.
-    Err(anyhow!("Failed to write file {filename} after {MAX_FILE_NAME_ATTEMPTS} attempts."))
+    Err(anyhow!(
+        "Failed to write file {filename} after {MAX_FILE_NAME_ATTEMPTS} attempts."
+    ))
 }
 
-/// Uses a Response's HeaderMap to determine the extension of it's file. Does not add the leading 
+/// Uses a Response's HeaderMap to determine the extension of it's file. Does not add the leading
 /// ".".
 fn extension_from_headers(heads: &HeaderMap) -> Option<&'static str> {
-    heads.get(reqwest::header::CONTENT_TYPE)
-    .and_then(|v| v.to_str().ok())
-    .and_then(get_file_extension)
+    heads
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(get_file_extension)
 }
 
 /// Returns the file extension contained in the "content-type" header. Expects the header to
 /// contain: [something]/[extension], which is used by Bluesky. Also can parse that followed by a
 /// semicolon and other data.
 fn get_file_extension(txt: &str) -> Option<&'static str> {
-    let extension = txt.split(';')
-                            .next()
-                            .unwrap_or("")
-                            .trim()
-                            .to_ascii_lowercase();
-    
+    let extension = txt
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+
     // Currently supported file extensions.
     match extension.as_str() {
         "image/jpeg" => Some("jpeg"),
-        "image/png"  => Some("png"),
+        "image/png" => Some("png"),
         "image/webp" => Some("webp"),
-        _            => None
+        _ => None,
     }
-
 }
 
 /// If the Response in `res` does not have an error status, and the body can be converted into
@@ -99,34 +101,34 @@ async fn fetch_image_data(res: Response) -> Result<(Bytes, Option<&'static str>)
     let res = res.error_for_status()?;
 
     // Find the extension.
-    let extension = extension_from_headers(&res.headers());
+    let extension = extension_from_headers(res.headers());
 
     let b = res.bytes().await?;
 
     Ok((b, extension))
 }
 
-/// Returns a candidate file name with a given handle. If `ext` is none, the file will have no 
-/// listed extension. If attempt is 0, then the file will not have anything added to it. Otherwise, 
-/// the file has (attempt) added before the extension. So a maximal filename will look like: 
+/// Returns a candidate file name with a given handle. If `ext` is none, the file will have no
+/// listed extension. If attempt is 0, then the file will not have anything added to it. Otherwise,
+/// the file has (attempt) added before the extension. So a maximal filename will look like:
 /// [handle] ([attempt]).[extension].
 fn candidate_file_name(handle: &str, ext: Option<&str>, attempt: usize) -> String {
     let extension = match ext {
         Some(x) => format!(".{x}"),
-        None => String::new()
+        None => String::new(),
     };
 
     match attempt {
         0 => format!("{handle}{extension}"),
-        _ => format!("{handle} ({attempt:02}){extension}")
+        _ => format!("{handle} ({attempt:02}){extension}"),
     }
 }
 
-/// Writes the bytes `b` to file `f`, propagating any errors to the caller. If the write fails, 
+/// Writes the bytes `b` to file `f`, propagating any errors to the caller. If the write fails,
 /// the buffer is never flushed.
 async fn write_and_flush(mut f: File, b: &[u8]) -> std::io::Result<()> {
     // Write to the file.
-    f.write_all(&b).await?;
+    f.write_all(b).await?;
     // Flush the output before returning.
     f.flush().await
 }

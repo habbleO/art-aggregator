@@ -1,11 +1,11 @@
-use reqwest::{Client, Response};
 use crate::author_feed::AuthorFeedRequest;
 use crate::bluesky_post::{BlueskyPost, Cursor};
-use crate::cid_list::{CidList};
+use crate::cid_list::CidList;
+use reqwest::{Client, Response};
 
 pub struct AuthorFeedCrawler {
     author: String,
-    cursor: Cursor,
+    cursor: Option<Cursor>,
     client: Client,
     cid_list: CidList,
 }
@@ -13,24 +13,27 @@ pub struct AuthorFeedCrawler {
 impl AuthorFeedCrawler {
     pub fn new(handle: &str) -> Result<Self, anyhow::Error> {
         Ok(Self {
-            author: handle.to_owned(), 
-            cursor: Cursor(String::new()), 
+            author: handle.to_owned(),
+            cursor: Some(Cursor(String::new())),
             client: Client::new(),
-            cid_list: CidList::build_default()?})
+            cid_list: CidList::build_default()?,
+        })
     }
 
     async fn get_response(&self) -> Result<Response, anyhow::Error> {
-        let res = AuthorFeedRequest::build_simple(&self.author, Some(self.cursor.0.clone()));
+        let res = AuthorFeedRequest::build_simple(&self.author, self.cursor.clone().map(|x| x.0));
 
         res.get_author_feed(&self.client).await
     }
 
-    async fn get_posts(&self, res: Response) -> Result<(Vec<BlueskyPost>, Cursor), anyhow::Error> {
+    async fn get_posts(
+        &self,
+        res: Response,
+    ) -> Result<(Vec<BlueskyPost>, Option<Cursor>), anyhow::Error> {
         BlueskyPost::get_posts(res).await
     }
 
     async fn save_embeds(&mut self, posts: Vec<&BlueskyPost>) -> Result<(), anyhow::Error> {
-        
         for post in &posts {
             post.store_images(&self.client, &mut self.cid_list).await?;
         }
@@ -38,11 +41,15 @@ impl AuthorFeedCrawler {
         Ok(())
     }
 
-    fn update_cursor(&mut self, cursor: Cursor) {
+    fn update_cursor(&mut self, cursor: Option<Cursor>) {
         self.cursor = cursor;
     }
 
-    pub async fn crawl(&mut self) -> Result<(), anyhow::Error> {
+    pub async fn crawl(&mut self) -> Result<bool, anyhow::Error> {
+        if self.cursor.is_none() {
+            return Ok(false);
+        }
+
         println!("Requesting.");
         let res = self.get_response().await?;
         println!("Got response.");
@@ -52,6 +59,6 @@ impl AuthorFeedCrawler {
         self.update_cursor(cursor);
         self.save_embeds(posts.iter().collect()).await?;
 
-        Ok(())
+        Ok(true)
     }
 }

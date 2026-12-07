@@ -1,8 +1,8 @@
 use crate::cid_list::CidList;
 use crate::image_download::write_image;
-use anyhow::anyhow;
 use reqwest::{Client, Response};
-use serde_json::Value;
+
+use crate::author_feed_response::{AuthorView, BlueskyResponse, ImageView};
 
 /// Top-Level struct representing a Bluesky Post. It stores the post's URI, CID, author, and
 /// text or embeds, if there are any. In the future, links to reposts/next post in the thread are
@@ -45,68 +45,57 @@ pub struct ImageData {
     alt_text: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Cursor(pub String);
 
 impl BlueskyPost {
-    /// Using a Response object to getAuthorFeed, returns Ok(Vec<BlueskyPost>) if that Response
-    /// can be parsed into posts. Returns an error if that is not possible, such as if the format
-    /// is wrong or if required fields (like the author or CID) are missing.
-    pub async fn get_posts(res: Response) -> Result<(Vec<Self>, Cursor), anyhow::Error> {
+    pub async fn get_posts(
+        res: Response,
+    ) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
+        Self::parse_response_text(&BlueskyResponse::fetch_response(res).await?)
+    }
+
+    fn parse_response_text(text: &str) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
         let mut result: Vec<BlueskyPost> = Vec::new();
 
-        let as_json: Value = res.json().await?;
+        let bsky_response = BlueskyResponse::build(text)?;
 
-        // Feed stores all the posts in the request (required).
-        let feed = as_json
-            .get("feed")
-            .ok_or_else(|| anyhow!("No feed field in response."))?;
+        let cursor = bsky_response.cursor.map(Cursor);
 
-        let cursor = Cursor(get_required_text_field(&as_json, "cursor")?);
+        for feed_view_post in bsky_response.feed {
+            let post = feed_view_post.post;
 
-        // Current post.
-        let mut current_index: usize = 0;
+            let uri = post.uri;
 
-        // Loop over al posts in `feed`.
-        while let Some(post) = feed.get(current_index).and_then(|x| x.get("post")) {
-            let uri = get_required_text_field(post, "uri")?;
+            let cid = post.cid;
 
-            let cid: String = get_required_text_field(post, "cid")?;
+            let author: Author = Author::from(post.author);
 
-            // Todo: Make a Value -> Value function for parsing required fields. It should probably
-            // be able to use .and_then() to parse multiple fields at once.
-            let author_data = post
-                .get("author")
-                .ok_or_else(|| anyhow!("No author found."))?;
+            let text = post.record.and_then(|x| x.text);
 
-            let author = Author::get_author(author_data)?;
+            let embed_view = post.embed;
 
-            let text: Option<String>;
+            let image_embeds: Vec<Embed>;
 
-            if let Some(rec) = post.get("record") {
-                text = get_optional_text_field(rec, "text");
+            if let Some(image_views) = embed_view.and_then(|x| x.images) {
+                let mut images: Vec<ImageData> = Vec::new();
+
+                for image_view in image_views {
+                    images.push(ImageData::from(image_view));
+                }
+
+                image_embeds = images.into_iter().map(Embed::Image).collect();
             } else {
-                text = None;
+                image_embeds = Vec::new();
             }
 
-            // Option<Array of Images>
-            let images = post
-                .get("embed")
-                .and_then(|x| x.get("images"))
-                .map(Embed::get_images)
-                .unwrap_or(Ok(Vec::new()))?;
-
-            let new_post = BlueskyPost {
+            result.push(BlueskyPost {
                 uri,
                 cid,
                 author,
                 text,
-                embeds: images,
-            };
-
-            result.push(new_post);
-
-            current_index += 1;
+                embeds: image_embeds,
+            })
         }
 
         Ok((result, cursor))
@@ -130,13 +119,17 @@ impl BlueskyPost {
     /// Stores all the images in this post onto disk. Automatically checks if the post has already
     /// been stored, and generates an automatic filename for the post (though some aspects of
     /// this are a work in progress).
-    pub async fn store_images(&self, cli: &Client, cid_list: &mut CidList) -> Result<(), anyhow::Error> {
+    pub async fn store_images(
+        &self,
+        cli: &Client,
+        cid_list: &mut CidList,
+    ) -> Result<(), anyhow::Error> {
         let images = self.get_images();
 
         let add_counter = images.len() > 1;
         // Need to do this for counter because get_filename() expects an Option<usize>.
         let mut counter = { if add_counter { Some(0_usize) } else { None } };
-        
+
         for image in images {
             // Only write the image if it is not currently contained in CidList.
             // Todo: Change this so that it is a guard instead of checking twice.
@@ -162,16 +155,14 @@ impl BlueskyPost {
     }
 
     /// Returns the filename (minus the extension) for a given &ImageData and an optional number
-    /// suffix. If there is any ascii alphanumeric alt text, it is truncated to Embed::MAX_ALT_LEN 
-    /// characters and used for the filename. If there is not, the post's CID is used instead. The 
-    /// counter suffix is added at the end if needed. Currently does not check that the filename 
-    /// is not taken, but this is planned for the future. Todo: Implement this and change the 
-    /// filename if needed.
+    /// suffix. If there is any ascii alphanumeric alt text, it is truncated to Embed::MAX_ALT_LEN
+    /// characters and used for the filename. If there is not, the post's CID is used instead. The
+    /// counter suffix is added at the end if needed. Does not check that the filename is not
+    /// taken.
     fn get_filename(&self, image: &ImageData, counter: Option<usize>) -> String {
         let mut filename = String::from("images");
 
         if let Some(alt) = image.alt_text.as_deref().and_then(Embed::sanitize_alt_text) {
-            
             filename = format!("{filename}/{alt}");
         } else {
             filename = format!("{filename}/{}", self.cid);
@@ -185,70 +176,15 @@ impl BlueskyPost {
     }
 }
 
-impl Author {
-    /// Returns Ok(Author) if the `data` has did, handle, and optionally displayName and pronouns
-    /// fields. For Bluesky, expects `data` to be the data in the `author` field. Errors if there
-    /// is no "did" or "handle" field, since those are required.
-    fn get_author(data: &Value) -> Result<Author, anyhow::Error> {
-        // Get each component.
-        // Todo: Add bio.
-        let author_did = get_required_text_field(data, "did")?;
-
-        let author_handle = get_required_text_field(data, "handle")?;
-
-        let author_display_name = get_optional_text_field(data, "displayName");
-
-        let author_pronouns = get_optional_text_field(data, "pronouns");
-
-        // Wrap into struct.
-        Ok(Author {
-            did: author_did,
-            handle: author_handle,
-            display_name: author_display_name,
-            pronouns: author_pronouns,
-        })
-    }
-}
-
 impl Embed {
     const MAX_ALT_LEN: usize = 60;
 
-    /// Returns a Vec<Embed::Image> from Bluesky json data. Requires an array of elements with
-    /// "alt" and "fullsize" fields.
-    fn get_images(data: &Value) -> Result<Vec<Embed>, anyhow::Error> {
-        let mut images: Vec<ImageData> = Vec::new();
-
-        let mut image_index = 0; // Current image in the post.
-
-        // While `data` still has the field `image_index`. ~Loop over all images.
-        while let Some(image) = data.get(image_index) {
-            // Get fields and add to vector.
-            let fullsize = get_required_text_field(image, "fullsize")?;
-
-            let alt = get_optional_text_field(image, "alt");
-
-            let new_image = ImageData {
-                alt_text: alt,
-                fullsize,
-            };
-
-            images.push(new_image);
-
-            image_index += 1;
-        }
-
-        // Map to Vec<Embed>.
-        let embeds: Vec<Embed> = images.into_iter().map(Embed::Image).collect();
-
-        Ok(embeds)
-    }
-
     /// Returns the sanitized version of a string that is safe for filenames. If the alt text
     /// contains no (ascii) alphanumeric characters, returns None. Otherwise, returns a string with
-    /// all non-ascii alphanumeric characters turned into '_', and truncated to Self::MAX_ALT_LEN 
-    /// characters (default is 60). Sequences of invalid characters are replaced by only one 
-    /// underscore, so "hi!! hello" becomes "hi_hello". Also truncates final invalid characters, 
-    /// so "hi!!" becomes "hi". Turns all uppercase characters into lowercase, so 
+    /// all non-ascii alphanumeric characters turned into '_', and truncated to Self::MAX_ALT_LEN
+    /// characters (default is 60). Sequences of invalid characters are replaced by only one
+    /// underscore, so "hi!! hello" becomes "hi_hello". Also truncates final invalid characters,
+    /// so "hi!!" becomes "hi". Turns all uppercase characters into lowercase, so
     /// "Hi" becomes "hi". Leading invalid characters are also removed, so "!!hi" becomes "hi".
     fn sanitize_alt_text(alt: &str) -> Option<String> {
         let mut result = String::new();
@@ -280,20 +216,40 @@ impl Embed {
     }
 }
 
-/// Returns Ok(value) if the string field `fieldname` exists in `data`, otherwise propagates an
-/// error, including if the field is not a string, is null, or is empty..
-fn get_required_text_field(data: &Value, fieldname: &str) -> Result<String, anyhow::Error> {
-    data.get(fieldname)
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .ok_or_else(|| anyhow!("No {fieldname} found or not a string."))
+impl From<AuthorView> for Author {
+    fn from(value: AuthorView) -> Self {
+        let display_name = match value.display_name {
+            Some(c) if c.trim().is_empty() => None,
+            Some(c) => Some(c),
+            None => None,
+        };
+
+        let pronouns = match value.pronouns {
+            Some(c) if c.trim().is_empty() => None,
+            Some(c) => Some(c),
+            None => None,
+        };
+
+        Self {
+            did: value.did,
+            handle: value.handle,
+            display_name,
+            pronouns,
+        }
+    }
 }
 
-/// Returns Some(value) if the string field `fieldname` exists in `data`, otherwise None. Also
-/// returns None if the field is the empty string, null, or the wrong type.
-fn get_optional_text_field(data: &Value, fieldname: &str) -> Option<String> {
-    data.get(fieldname)
-        .and_then(Value::as_str)
-        .filter(|x| !x.is_empty())
-        .map(str::to_owned)
+impl From<ImageView> for ImageData {
+    fn from(value: ImageView) -> Self {
+        let alt_text = match value.alt {
+            Some(c) if c.trim().is_empty() => None,
+            Some(c) => Some(c),
+            None => None,
+        };
+
+        Self {
+            alt_text,
+            fullsize: value.fullsize,
+        }
+    }
 }
