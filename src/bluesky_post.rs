@@ -48,6 +48,7 @@ pub struct ImageData {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cursor(pub String);
 
+#[allow(dead_code)]
 impl BlueskyPost {
     /// Tries to parse a Response into a Vec<BlueskyPost> and Option<Cursor>. Consumes the 
     /// Response. May error if required fields are missing or getting the text from the Response 
@@ -181,6 +182,45 @@ impl BlueskyPost {
 
         filename
     }
+
+    pub fn uri(&self) -> &str {
+        &self.uri
+    } 
+
+    pub fn cid(&self) -> &str {
+        &self.cid
+    }
+
+    pub fn author(&self) -> &Author {
+        &self.author
+    }
+
+    pub fn text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+
+    pub fn embeds(&self) -> Vec<&Embed> {
+        self.embeds.iter().collect()
+    }
+}
+
+#[allow(dead_code)]
+impl Author {
+    pub fn did(&self) -> &str {
+        &self.did
+    }
+
+    pub fn handle(&self) -> &str {
+        &self.handle
+    }
+
+    pub fn display_name(&self) -> Option<&str> {
+        self.display_name.as_deref()
+    }
+
+    pub fn pronouns(&self) -> Option<&str> {
+        self.pronouns.as_deref()
+    }
 }
 
 impl Embed {
@@ -220,6 +260,17 @@ impl Embed {
         } else {
             None
         }
+    }
+}
+
+#[allow(dead_code)]
+impl ImageData {
+    pub fn alt_text(&self) -> Option<&str> {
+        self.alt_text.as_deref()
+    }
+
+    pub fn fullsize(&self) -> &str {
+        &self.fullsize
     }
 }
 
