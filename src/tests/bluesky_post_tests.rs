@@ -23,7 +23,6 @@ fn test_parse_response() {
     let fourth_post = &posts[3];
     let fifth_post = &posts[4];
 
-
     // Check images.
 
     // The first post has two images.
@@ -48,13 +47,21 @@ fn test_parse_response() {
     assert_eq!(None, third_post_images[0].alt_text());
 
 
-    // The fourht post has one image.
+    // The fourth post has one image.
     let fourth_post_images = fourth_post.get_images();
     assert_eq!(1, fourth_post_images.len());
 
     // The fourth post has alt text.
     assert_matches!(fourth_post_images[0].alt_text(), Some(_));
     assert_eq!(fourth_post_images[0].alt_text(), Some("A drawing of Evangeline Morgan in her lower wards outfit holding up a sparkler firework. She has an emotionless and cold expression on her face despite the warm glow of the firework. Neon Lights illuminate the ground at her feet.\n"));
+
+
+    // The fifth post has one image.
+    let fifth_post_images = fifth_post.get_images();
+    assert_eq!(1, fifth_post.len());
+
+    // The fifth post has no alt text.
+    assert_eq!(None, fourth_post_images[0].alt_text());
 
 
     // Check text.
@@ -64,7 +71,4 @@ fn test_parse_response() {
     assert!(third_post.text().is_some());
     assert!(fourth_post.text().is_some());
     assert!(fifth_post.text().is_none(), "{:?}", fifth_post.text());
-
-
-
 }
