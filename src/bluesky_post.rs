@@ -60,19 +60,18 @@ impl BlueskyPost {
     /// Tries to parse the text from a Response into a Vec<BlueskyPost> and Option<Cursor>. May
     /// fail if required fields are missing.
     pub fn parse_response_text(text: &str) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
-        // Result Vec of posts. Todo: Use an iterator over bsky_response.feed.
-        let mut result: Vec<BlueskyPost> = Vec::new();
-
+        // Get response.
         let bsky_response = BlueskyResponse::build(text)?;
-
+        
         let cursor = bsky_response.cursor.map(Cursor);
 
-        // bsky_response.feed is an array of FeedViewPosts.
-        for feed_view_post in bsky_response.feed {
-            let post = feed_view_post.post;
-
-            result.push(BlueskyPost::from(post));
-        }
+        // Iterator to map the response to a Vec<BlueskyPost> using the From<PostView>
+        // implementation for BlueskyPost.
+        let result: Vec<BlueskyPost> = bsky_response
+            .feed
+            .into_iter()
+            .map(|x| BlueskyPost::from(x.post))
+            .collect();
 
         Ok((result, cursor))
     }
