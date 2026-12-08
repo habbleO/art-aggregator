@@ -61,10 +61,10 @@ fn test_parse_response() {
 
     // The fifth post has one image.
     let fifth_post_images = fifth_post.get_images();
-    assert_eq!(1, fifth_post.len());
+    assert_eq!(1, fifth_post_images.len());
 
     // The fifth post has no alt text.
-    assert_eq!(None, fourth_post_images[0].alt_text());
+    assert_eq!(None, fifth_post_images[0].alt_text());
 
 
     // Check text.
