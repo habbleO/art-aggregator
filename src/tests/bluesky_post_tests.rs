@@ -24,6 +24,11 @@ fn test_response_images() {
     assert!(first_post_images[0].alt_text().is_none());
     assert!(first_post_images[1].alt_text().is_none());
 
+    // The first post's image fullsize fields should not be empty.
+    // Todo: Add a regex to check that the fullsize fields are a valid url.
+    assert!(!first_post_images[0].fullsize().is_empty());
+    assert!(!first_post_images[1].fullsize().is_empty());
+
     // The second post has zero images (but one video).
     let second_post_images = second_post.get_images();
     assert_eq!(0, second_post_images.len());
@@ -35,6 +40,9 @@ fn test_response_images() {
     // The third post has no alt text.
     assert!(third_post_images[0].alt_text().is_none());
 
+    // The third post's image fullsize field should not be empty.
+    assert!(!third_post_images[0].fullsize().is_empty());
+
     // The fourth post has one image.
     let fourth_post_images = fourth_post.get_images();
     assert_eq!(1, fourth_post_images.len());
@@ -42,12 +50,18 @@ fn test_response_images() {
     // The fourth post has alt text.
     assert!(fourth_post_images[0].alt_text().is_some());
 
+    // The fourth post's image fullsize field should not be empty.
+    assert!(!fourth_post_images[0].fullsize().is_empty());
+
     // The fifth post has one image.
     let fifth_post_images = fifth_post.get_images();
     assert_eq!(1, fifth_post_images.len());
 
     // The fifth post has no alt text.
     assert!(fifth_post_images[0].alt_text().is_none());
+
+    // The fifth post's image fullsize field should not be empty.
+    assert!(!fifth_post_images[0].fullsize().is_empty());
 }
 
 #[test]

@@ -1,3 +1,10 @@
+# Art Aggregator
+
+Art Aggregator is a (work in progress) tool that downloads art from Bluesky accounts to your device.
+It's intended for making backups of artists you enjoy so you can have that art offline.
+It is Not intended as a third-party Bluesky client, or to replace using any social media. Please 
+suport the artists you love!
+
 ## Todo:
 
 ### File Writing:
