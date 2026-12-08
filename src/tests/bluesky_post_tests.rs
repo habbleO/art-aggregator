@@ -1,6 +1,7 @@
 use std::assert_matches;
 
 use crate::bluesky_post::{BlueskyPost, Cursor};
+use crate::bluesky_post::{BlueskyPost, Cursor};
 
 const SAMPLE_RESPONSE: &str = include_str!("sample_author_feed_response.json");
 
@@ -15,12 +16,14 @@ fn test_parse_response() {
 
     // Check that each post is parsed.
     assert_eq!(5, posts.len());
+    assert_eq!(5, posts.len());
 
     // The three posts in the response.
     let first_post = &posts[0];
     let second_post = &posts[1];
     let third_post = &posts[2];
     let fourth_post = &posts[3];
+    let fifth_post = &posts[4];
     let fifth_post = &posts[4];
 
 
@@ -46,8 +49,11 @@ fn test_parse_response() {
 
     // The third post has no alt text.
     assert_eq!(None, third_post_images[0].alt_text());
+    // The third post has no alt text.
+    assert_eq!(None, third_post_images[0].alt_text());
 
 
+    // The fourht post has one image.
     // The fourht post has one image.
     let fourth_post_images = fourth_post.get_images();
     assert_eq!(1, fourth_post_images.len());
