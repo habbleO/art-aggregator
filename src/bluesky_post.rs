@@ -50,16 +50,14 @@ pub struct Cursor(pub String);
 
 #[allow(dead_code)]
 impl BlueskyPost {
-    /// Tries to parse a Response into a Vec<BlueskyPost> and Option<Cursor>. Consumes the 
-    /// Response. May error if required fields are missing or getting the text from the Response 
+    /// Tries to parse a Response into a Vec<BlueskyPost> and Option<Cursor>. Consumes the
+    /// Response. May error if required fields are missing or getting the text from the Response
     /// fails.
-    pub async fn get_posts(
-        res: Response,
-    ) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
+    pub async fn get_posts(res: Response) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
         Self::parse_response_text(&BlueskyResponse::fetch_response(res).await?)
     }
 
-    /// Tries to parse the text from a Response into a Vec<BlueskyPost> and Option<Cursor>. May 
+    /// Tries to parse the text from a Response into a Vec<BlueskyPost> and Option<Cursor>. May
     /// fail if required fields are missing.
     pub fn parse_response_text(text: &str) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
         // Result Vec of posts. Todo: Use an iterator over bsky_response.feed.
@@ -190,7 +188,7 @@ impl BlueskyPost {
 
     pub fn uri(&self) -> &str {
         &self.uri
-    } 
+    }
 
     pub fn cid(&self) -> &str {
         &self.cid
