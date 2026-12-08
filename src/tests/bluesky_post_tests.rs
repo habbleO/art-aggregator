@@ -1,7 +1,6 @@
 use std::assert_matches;
 
 use crate::bluesky_post::{BlueskyPost, Cursor};
-use crate::bluesky_post::{BlueskyPost, Cursor};
 
 const SAMPLE_RESPONSE: &str = include_str!("sample_author_feed_response.json");
 
