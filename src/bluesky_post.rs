@@ -7,7 +7,7 @@ use crate::author_feed_response::{AuthorView, BlueskyResponse, ImageView};
 /// Top-Level struct representing a Bluesky Post. It stores the post's URI, CID, author, and
 /// text or embeds, if there are any. In the future, links to reposts/next post in the thread are
 /// planned.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 #[allow(dead_code)]
 pub struct BlueskyPost {
     uri: String,
@@ -19,7 +19,7 @@ pub struct BlueskyPost {
 
 /// Post containing a Bluesky user's data. Currently stores the DID (unique identifier), handle,
 /// display name, and pronouns, if they have been set.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 #[allow(dead_code)]
 pub struct Author {
     did: String,
@@ -30,7 +30,7 @@ pub struct Author {
 
 /// Enum of all different post embed types currently supported. Currently, that only includes
 /// images.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum Embed {
     Image(ImageData),
 }
@@ -39,44 +39,50 @@ pub enum Embed {
 /// the raw bytes of the image, or a file, it stores a link to the image, which is on bluesky's
 /// servers. That link can then be used to download the image. The struct also stores the alt text,
 /// if there is any.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct ImageData {
     fullsize: String,
     alt_text: Option<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Cursor(pub String);
 
 impl BlueskyPost {
+    /// Tries to parse a Response into a Vec<BlueskyPost> and Option<Cursor>. Consumes the 
+    /// Response. May error if required fields are missing or getting the text from the Response 
+    /// fails.
     pub async fn get_posts(
         res: Response,
     ) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
         Self::parse_response_text(&BlueskyResponse::fetch_response(res).await?)
     }
 
-    fn parse_response_text(text: &str) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
+    /// Tries to parse the text from a Response into a Vec<BlueskyPost> and Option<Cursor>. May 
+    /// fail if required fields are missing.
+    pub fn parse_response_text(text: &str) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
+        // Result Vec of posts. Todo: Use an iterator over bsky_response.feed.
         let mut result: Vec<BlueskyPost> = Vec::new();
 
         let bsky_response = BlueskyResponse::build(text)?;
 
         let cursor = bsky_response.cursor.map(Cursor);
 
+        // bsky_response.feed is an array of FeedViewPosts.
         for feed_view_post in bsky_response.feed {
             let post = feed_view_post.post;
 
+            // Fields in the post view.
             let uri = post.uri;
-
             let cid = post.cid;
-
-            let author: Author = Author::from(post.author);
-
+            let author = Author::from(post.author);
             let text = post.record.and_then(|x| x.text);
 
             let embed_view = post.embed;
 
             let image_embeds: Vec<Embed>;
 
+            // Get the images from the embed_view.
             if let Some(image_views) = embed_view.and_then(|x| x.images) {
                 let mut images: Vec<ImageData> = Vec::new();
 
@@ -86,6 +92,7 @@ impl BlueskyPost {
 
                 image_embeds = images.into_iter().map(Embed::Image).collect();
             } else {
+                // If no image_embed, push an empty Vec.
                 image_embeds = Vec::new();
             }
 
@@ -103,7 +110,7 @@ impl BlueskyPost {
 
     /// Returns a Vec of all the image embeds in this post, stored as ImageData. Returns an empty
     /// vector if there are no images in the post.
-    fn get_images(&self) -> Vec<&ImageData> {
+    pub fn get_images(&self) -> Vec<&ImageData> {
         let mut result: Vec<&ImageData> = Vec::new();
 
         for image in &self.embeds {

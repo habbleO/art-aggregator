@@ -6,6 +6,11 @@ mod cid_list;
 mod image_download;
 mod json;
 
+#[cfg(test)]
+mod tests {
+    mod bluesky_post_tests;
+}
+
 use crate::author_feed_crawler::AuthorFeedCrawler;
 
 /// Setup all files and things needed for things to work. Currently unused
