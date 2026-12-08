@@ -113,7 +113,7 @@ async fn fetch_image_data(res: Response) -> Result<(Bytes, Option<&'static str>)
 /// Returns a candidate file name with a given handle. If `ext` is none, the file will have no
 /// listed extension. If attempt is 0, then the file will not have anything added to it. Otherwise,
 /// the file has (attempt) added before the extension. So a maximal filename will look like:
-/// [handle] ([attempt]).[extension].
+/// [handle] ([attempt])[extension]. Expects the extension to not have a leading ".".
 fn candidate_file_name(handle: &str, ext: Option<&str>, attempt: usize) -> String {
     let extension = match ext {
         Some(x) => format!(".{x}"),
@@ -122,7 +122,7 @@ fn candidate_file_name(handle: &str, ext: Option<&str>, attempt: usize) -> Strin
 
     match attempt {
         0 => format!("{handle}{extension}"),
-        _ => format!("{handle} ({attempt:02}){extension}"),
+        _ => format!("{handle} ({attempt}){extension}"),
     }
 }
 
@@ -133,4 +133,69 @@ async fn write_and_flush(mut f: File, b: &[u8]) -> std::io::Result<()> {
     f.write_all(b).await?;
     // Flush the output before returning.
     f.flush().await
+}
+
+#[cfg(test)]
+mod tests{
+    use super::{candidate_file_name, get_file_extension};
+
+    #[test]
+    fn test_candidate_names() {
+        let filename = "test";
+        let ext: Option<&str> = Some("txt");
+        let mut attempt: usize = 0;
+
+        // Attempt 0, with extension.
+        let mut cand = candidate_file_name(filename, ext, attempt);
+        assert_eq!("test.txt", cand.as_str());
+
+        // Attempt 3, with extension
+        attempt = 3;
+
+        cand = candidate_file_name(filename, ext, attempt);
+        assert_eq!("test (3).txt", cand.as_str());
+
+        // Attempt 0, with no extension.
+        attempt = 0;
+
+        cand = candidate_file_name(filename, None, attempt);
+        assert_eq!("test", cand.as_str());
+
+        // Attempt 10 with no extension.
+        attempt = 10;
+
+        cand = candidate_file_name(filename, None, attempt);
+        assert_eq!("test (10)", cand.as_str());
+
+        // Attempt 100 with extension.
+        attempt = 100;
+
+        cand = candidate_file_name(filename, ext, attempt);
+        assert_eq!("test (100).txt", cand.as_str());
+    }
+
+    #[test]
+    fn test_file_extension() {
+        // Supported file types are parsed as Some(extension)
+        let mut text = "image/webp";
+        assert_eq!(Some("webp"), get_file_extension(text));
+
+        text = "image/jpeg";
+        assert_eq!(Some("jpeg"), get_file_extension(text));
+
+        text = "image/png";
+        assert_eq!(Some("png"), get_file_extension(text));
+
+        // Unsupported filetypes are parsed as None.
+        text = "image/???";
+        assert_eq!(None, get_file_extension(text));
+
+        // Video is parsed as None.
+        text = "video/mp4";
+        assert_eq!(None, get_file_extension(text));
+
+        // Semicolons after the file name are ignored.
+        text = "image/png; hello c:";
+        assert_eq!(Some("png"), get_file_extension(text));
+    }
 }
