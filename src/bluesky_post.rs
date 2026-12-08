@@ -2,7 +2,7 @@ use crate::cid_list::CidList;
 use crate::image_download::write_image;
 use reqwest::{Client, Response};
 
-use crate::author_feed_response::{AuthorView, BlueskyResponse, ImageView};
+use crate::author_feed_response::{AuthorView, BlueskyResponse, ImageView, PostView};
 
 /// Top-Level struct representing a Bluesky Post. It stores the post's URI, CID, author, and
 /// text or embeds, if there are any. In the future, links to reposts/next post in the thread are
@@ -71,42 +71,7 @@ impl BlueskyPost {
         for feed_view_post in bsky_response.feed {
             let post = feed_view_post.post;
 
-            // Fields in the post view.
-            let uri = post.uri;
-            let cid = post.cid;
-            let author = Author::from(post.author);
-
-            let text = match post.record.and_then(|x| x.text) {
-                Some(c) if c.trim().is_empty() => None,
-                Some(c) => Some(c),
-                None => None,
-            };
-
-            let embed_view = post.embed;
-
-            let image_embeds: Vec<Embed>;
-
-            // Get the images from the embed_view.
-            if let Some(image_views) = embed_view.and_then(|x| x.images) {
-                let mut images: Vec<ImageData> = Vec::new();
-
-                for image_view in image_views {
-                    images.push(ImageData::from(image_view));
-                }
-
-                image_embeds = images.into_iter().map(Embed::Image).collect();
-            } else {
-                // If no image_embed, push an empty Vec.
-                image_embeds = Vec::new();
-            }
-
-            result.push(BlueskyPost {
-                uri,
-                cid,
-                author,
-                text,
-                embeds: image_embeds,
-            })
+            result.push(BlueskyPost::from(post));
         }
 
         Ok((result, cursor))
@@ -277,8 +242,10 @@ impl ImageData {
     }
 }
 
+/// Helper trait implementation to turn Bluesky's author data into an Author.
 impl From<AuthorView> for Author {
     fn from(value: AuthorView) -> Self {
+        // Todo: make this match statement a helper function on its own.
         let display_name = match value.display_name {
             Some(c) if c.trim().is_empty() => None,
             Some(c) => Some(c),
@@ -300,6 +267,7 @@ impl From<AuthorView> for Author {
     }
 }
 
+/// Helper trait implementation to turn Bluesky's response into an ImageData.
 impl From<ImageView> for ImageData {
     fn from(value: ImageView) -> Self {
         let alt_text = match value.alt {
@@ -311,6 +279,56 @@ impl From<ImageView> for ImageData {
         Self {
             alt_text,
             fullsize: value.fullsize,
+        }
+    }
+}
+
+/// Helper trait implementation to parse part of the .json that Bluesky sends into a BlueskyPost.
+impl From<PostView> for BlueskyPost {
+    fn from(value: PostView) -> Self {
+        // Post uri (required).
+        let uri = value.uri;
+        // Post cid (required).
+        let cid = value.cid;
+
+        // Post author (required, handled in From<AuthorView> impl).
+        let author = Author::from(value.author);
+
+        // Post text. If there is no text, Bluesky sends an empty string, so that needs to be
+        // handled as None, as shown below. Could probably do this with if/let but this is
+        // cleaner I think.
+        let text = match value.record.and_then(|x| x.text) {
+            Some(c) if c.trim().is_empty() => None,
+            Some(c) => Some(c),
+            None => None,
+        };
+
+        // Post embeds (contains images, videos, etc.)
+        let embed_view = value.embed;
+
+        let image_embeds: Vec<Embed>;
+
+        // Get the images from the embed_view.
+        if let Some(image_views) = embed_view.and_then(|x| x.images) {
+            let mut images: Vec<ImageData> = Vec::new();
+
+            for image_view in image_views {
+                images.push(ImageData::from(image_view));
+            }
+
+            // Map from ImageData to Embed::Image(ImageData).
+            image_embeds = images.into_iter().map(Embed::Image).collect();
+        } else {
+            // If no image_embed, push an empty Vec.
+            image_embeds = Vec::new();
+        }
+
+        BlueskyPost {
+            uri,
+            cid,
+            author,
+            text,
+            embeds: image_embeds,
         }
     }
 }
