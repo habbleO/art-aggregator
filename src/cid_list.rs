@@ -101,4 +101,9 @@ impl CidList {
     pub fn contains(&self, query: &str) -> bool {
         self.data.iter().any(|x| query == x)
     }
+
+    #[cfg(test)]
+    pub fn data(&self) -> Vec<&str> {
+        self.data.iter().map(String::as_str).collect()
+    }
 }

@@ -62,7 +62,7 @@ impl BlueskyPost {
     pub fn parse_response_text(text: &str) -> Result<(Vec<Self>, Option<Cursor>), anyhow::Error> {
         // Get response.
         let bsky_response = BlueskyResponse::build(text)?;
-        
+
         let cursor = bsky_response.cursor.map(Cursor);
 
         // Iterator to map the response to a Vec<BlueskyPost> using the From<PostView>

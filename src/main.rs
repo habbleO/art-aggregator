@@ -9,6 +9,7 @@ mod json;
 #[cfg(test)]
 mod tests {
     mod bluesky_post_tests;
+    mod cid_list_tests;
 }
 
 use crate::author_feed_crawler::AuthorFeedCrawler;
