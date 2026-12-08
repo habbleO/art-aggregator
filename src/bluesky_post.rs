@@ -77,7 +77,12 @@ impl BlueskyPost {
             let uri = post.uri;
             let cid = post.cid;
             let author = Author::from(post.author);
-            let text = post.record.and_then(|x| x.text);
+
+            let text = match post.record.and_then(|x| x.text) {
+                Some(c) if c.trim().is_empty() => None,
+                Some(c) => Some(c),
+                None => None,
+            };
 
             let embed_view = post.embed;
 
