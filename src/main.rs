@@ -12,10 +12,23 @@ mod tests {
     mod cid_list_tests;
 }
 
+use clap::Parser;
 use crate::author_feed_crawler::AuthorFeedCrawler;
 
 /// Setup all files and things needed for things to work. Currently unused
 fn setup() {}
+
+#[derive(Parser)]
+#[command(version, about, long_about = None)]
+struct Arguments {
+    /// The Bluesky user to crawl.
+    #[arg(short, long, value_name = "AUTHOR")]
+    user: String,
+
+    /// The max number of posts to search
+    #[arg(short, long, value_name = "NUMBER", default_value_t = 100)]
+    max: u32
+}
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
