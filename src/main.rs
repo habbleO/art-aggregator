@@ -15,8 +15,7 @@ mod tests {
 use clap::Parser;
 use crate::author_feed_crawler::AuthorFeedCrawler;
 
-/// Setup all files and things needed for things to work. Currently unused
-fn setup() {}
+
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -27,20 +26,38 @@ struct Arguments {
 
     /// The max number of posts to search
     #[arg(short, long, value_name = "NUMBER", default_value_t = 100)]
-    max: u32
+    max: u32,
+
+    /// Whether to reset the index of currently stored posts.
+    #[arg(short, long, default_value_t = false)]
+    reset: bool
+}
+
+/// Setup all files and things needed for things to work, and relevant arguments (like -r).
+fn setup(args: &Arguments) {
+    if args.reset {
+        std::fs::remove_file("cids.json").expect("Could not remove post index file.");
+    }
 }
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
-    setup();
+    // Get command line arguments.
+    let args = Arguments::parse();
+
+    // Setup.
+    setup(&args);
+
+    // Handle of user to crawl.
+    let handle = args.user;
 
     // Crawler to repeatedly request posts.
-    let mut crawler = AuthorFeedCrawler::new("nthcircle.bsky.social")?;
+    let mut crawler = AuthorFeedCrawler::new(&handle)?;
 
     for _ in 0..6 {
         crawler.crawl().await?;
         println!("Finished crawl.");
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        std::thread::sleep(std::time::Duration::from_secs(2));
     }
 
     println!("Done!");
