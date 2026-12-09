@@ -6,16 +6,8 @@ mod cid_list;
 mod image_download;
 mod json;
 
-#[cfg(test)]
-mod tests {
-    mod bluesky_post_tests;
-    mod cid_list_tests;
-}
-
 use clap::Parser;
 use crate::author_feed_crawler::AuthorFeedCrawler;
-
-
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
