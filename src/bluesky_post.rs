@@ -336,7 +336,7 @@ impl From<PostView> for BlueskyPost {
 mod tests {
     use crate::bluesky_post::Embed;
 
-use super::{BlueskyPost, Cursor};
+    use super::{BlueskyPost, Cursor};
 
     const SAMPLE_RESPONSE: &str = include_str!("test_resources/sample_author_feed_response.json");
 
@@ -442,17 +442,21 @@ use super::{BlueskyPost, Cursor};
     fn test_sanitize_alt_text_leading_invalid() {
         let invalid_texts = vec![
             "!?//!''\"hello", // leading non alphanumeric, ascii chars
-            "вітаюhello", // leading non-ascii chars
-            "少女hello", // leading non-ascii chars
-            "üüühello", // leading non-ascii chars
-            " hello", // single space
-            "   hello", // multiple spaces
-            "\t\thello", // multiple tabs
-            "\n\nhello" // newlines
+            "вітаюhello",     // leading non-ascii chars
+            "少女hello",      // leading non-ascii chars
+            "üüühello",       // leading non-ascii chars
+            " hello",         // single space
+            "   hello",       // multiple spaces
+            "\t\thello",      // multiple tabs
+            "\n\nhello",      // newlines
         ];
 
         for alt in invalid_texts {
-            assert_eq!(Some(String::from("hello")), Embed::sanitize_alt_text(alt), "{alt}");
+            assert_eq!(
+                Some(String::from("hello")),
+                Embed::sanitize_alt_text(alt),
+                "{alt}"
+            );
         }
     }
 
@@ -460,36 +464,79 @@ use super::{BlueskyPost, Cursor};
     fn test_sanitize_alt_text_trailing_invalid() {
         let invalid_texts = vec![
             "hello!?//!''\"", // leading non alphanumeric, ascii chars
-            "helloвітаю", // leading non-ascii chars
-            "hello少女", // leading non-ascii chars
-            "helloüüü", // leading non-ascii chars
-            "hello_", // single space
-            "hello   ", // multiple spaces
-            "hello\t\t", // multiple tabs
-            "hello\n\n" // newlines
+            "helloвітаю",     // leading non-ascii chars
+            "hello少女",      // leading non-ascii chars
+            "helloüüü",       // leading non-ascii chars
+            "hello_",         // single space
+            "hello   ",       // multiple spaces
+            "hello\t\t",      // multiple tabs
+            "hello\n\n",      // newlines
         ];
 
         for alt in invalid_texts {
-            assert_eq!(Some(String::from("hello")), Embed::sanitize_alt_text(alt), "{alt}");
+            assert_eq!(
+                Some(String::from("hello")),
+                Embed::sanitize_alt_text(alt),
+                "{alt}"
+            );
         }
     }
 
     #[test]
     fn test_sanitize_alt_text_medial_invalid() {
         let invalid_texts = vec![
-            "hello\"hi", // leading non alphanumeric, ascii chars
+            "hello\"hi",        // leading non alphanumeric, ascii chars
             "hello!?//!''\"hi", // leading non alphanumeric, ascii chars
-            "helloвітаюhi", // leading non-ascii chars
-            "hello少女hi", // leading non-ascii chars
-            "helloüüühi", // leading non-ascii chars
-            "hello_hi", // single space
-            "hello   hi", // multiple spaces
-            "hello\t\thi", // multiple tabs
-            "hello\n\nhi" // newlines
+            "helloвітаюhi",     // leading non-ascii chars
+            "hello少女hi",      // leading non-ascii chars
+            "helloüüühi",       // leading non-ascii chars
+            "hello_hi",         // single space
+            "hello   hi",       // multiple spaces
+            "hello\t\thi",      // multiple tabs
+            "hello\n\nhi",      // newlines
         ];
 
         for alt in invalid_texts {
-            assert_eq!(Some(String::from("hello_hi")), Embed::sanitize_alt_text(alt), "{alt}");
+            assert_eq!(
+                Some(String::from("hello_hi")),
+                Embed::sanitize_alt_text(alt),
+                "{alt}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_invalid_alt_text() {
+        let invalid_texts = vec![
+            "!?//!''\"", // leading non alphanumeric, ascii chars
+            "вітаю",     // leading non-ascii chars
+            "少女",      // leading non-ascii chars
+            "üüü",       // leading non-ascii chars
+            "_",         // single space
+            "   ",       // multiple spaces
+            "\t\t",      // multiple tabs
+            "\n\n",      // newlines
+        ];
+
+        for alt in invalid_texts {
+            assert_eq!(None, Embed::sanitize_alt_text(alt), "{alt}");
+        }
+    }
+
+    #[test]
+    fn test_long_alt_text() {
+        let invalid_texts = vec![ // >60
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        ];
+
+        for alt in invalid_texts {
+            assert_eq!(
+                Some(String::from(
+                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" // 60
+                )),
+                Embed::sanitize_alt_text(alt),
+                "{alt}"
+            );
         }
     }
 }
