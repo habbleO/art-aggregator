@@ -6,8 +6,8 @@ mod cid_list;
 mod image_download;
 mod json;
 
-use clap::Parser;
 use crate::author_feed_crawler::AuthorFeedCrawler;
+use clap::Parser;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -22,7 +22,7 @@ struct Arguments {
 
     /// Whether to reset the index of currently stored posts.
     #[arg(short, long, default_value_t = false)]
-    reset: bool
+    reset: bool,
 }
 
 /// Setup all files and things needed for things to work, and relevant arguments (like -r).

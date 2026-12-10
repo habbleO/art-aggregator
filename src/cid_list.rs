@@ -103,7 +103,7 @@ impl CidList {
     }
 
     #[cfg(test)]
-    pub fn data(&self) -> Vec<&str> {
+    fn data(&self) -> Vec<&str> {
         self.data.iter().map(String::as_str).collect()
     }
 }
@@ -148,7 +148,8 @@ mod tests {
         // Remove file to ensure it does not exist.
         let _ = std::fs::remove_file(TEST_FILE);
 
-        let mut cid_list = CidList::build(Path::new(TEST_FILE)).expect("Could not build blank list.");
+        let mut cid_list =
+            CidList::build(Path::new(TEST_FILE)).expect("Could not build blank list.");
 
         cid_list
             .add(String::from("abc"))
@@ -168,7 +169,8 @@ mod tests {
         // Remove file to ensure it does not exist.
         let _ = std::fs::remove_file(TEST_FILE);
 
-        let mut cid_list = CidList::build(Path::new(TEST_FILE)).expect("Could not build blank list.");
+        let mut cid_list =
+            CidList::build(Path::new(TEST_FILE)).expect("Could not build blank list.");
 
         cid_list
             .add(String::from("abc"))
@@ -199,7 +201,8 @@ mod tests {
         // Remove file to ensure it does not exist.
         let _ = std::fs::remove_file(TEST_FILE);
 
-        let mut cid_list = CidList::build(Path::new(TEST_FILE)).expect("Could not build blank list.");
+        let mut cid_list =
+            CidList::build(Path::new(TEST_FILE)).expect("Could not build blank list.");
 
         cid_list
             .add(String::from("abc"))
@@ -225,5 +228,4 @@ mod tests {
         assert!(file_str.contains("abc"), "{file_str}");
         assert!(file_str.contains("de"), "{file_str}");
     }
-
 }

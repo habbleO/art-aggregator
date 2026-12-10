@@ -136,7 +136,7 @@ async fn write_and_flush(mut f: File, b: &[u8]) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::{candidate_file_name, get_file_extension};
 
     #[test]
