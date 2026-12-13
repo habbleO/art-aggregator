@@ -14,7 +14,7 @@ use clap::Parser;
 struct Arguments {
     /// The Bluesky user to crawl.
     #[arg(short, long, value_name = "AUTHOR")]
-    user: String,
+    user: Option<String>,
 
     /// The max number of posts to search
     #[arg(short, long, value_name = "NUMBER", default_value_t = 100)]
@@ -40,19 +40,23 @@ async fn main() -> Result<(), anyhow::Error> {
     // Setup.
     setup(&args);
 
-    // Handle of user to crawl.
-    let handle = args.user;
+    if args.reset {
+        let _  = std::fs::remove_file("cids.json");
+    } else {
+        // Handle of user to crawl.
+        let handle = args.user.expect("Please input a user handle.");
 
-    // Crawler to repeatedly request posts.
-    let mut crawler = AuthorFeedCrawler::new(&handle)?;
+        // Crawler to repeatedly request posts.
+        let mut crawler = AuthorFeedCrawler::new(&handle)?;
 
-    for _ in 0..6 {
-        crawler.crawl().await?;
-        println!("Finished crawl.");
-        std::thread::sleep(std::time::Duration::from_secs(2));
+        for _ in 0..6 {
+            crawler.crawl().await?;
+            println!("Finished crawl.");
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+
+        println!("Done!");
     }
-
-    println!("Done!");
 
     Ok(())
 }
