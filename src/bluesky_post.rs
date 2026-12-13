@@ -107,14 +107,14 @@ impl BlueskyPost {
 
         for image in images {
             // Only write the image if it is not currently contained in CidList.
-            // Todo: Change this so that it is a guard instead of checking twice.
-            // So check if it contains &self.cid once, and return early if true.
-            if !cid_list.contains(&self.cid) {
-                let filename = self.get_filename(image, counter);
-                println!("Writing image with filename {filename}.");
-                let written = write_image(cli, &image.fullsize, &filename).await?;
-                println!("Wrote: {written}.")
+            if cid_list.contains(&self.cid) {
+                return Ok(());
             }
+
+            let filename = self.get_filename(image, counter);
+            println!("Writing image with filename {filename}.");
+            let written = write_image(cli, &image.fullsize, &filename).await?;
+            println!("Wrote: {written}.");
 
             // Only update the counter if it is Some(x).
             if let Some(x) = &mut counter {
@@ -122,9 +122,7 @@ impl BlueskyPost {
             }
         }
 
-        if !cid_list.contains(&self.cid) {
-            cid_list.add(self.cid.to_owned())?;
-        }
+        cid_list.add(self.cid.to_owned())?;
 
         Ok(())
     }
