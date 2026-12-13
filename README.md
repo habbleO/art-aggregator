@@ -21,8 +21,6 @@ suport the artists you love!
   - For network based functions, use a separate (sample) response to avoid tests failing offline.
 
 ### Features
-- Add a FeedCrawler struct that automatically updates the cursor and can support making multiple
-  requests.
 - Add multithreading.
 - Improve error handling and graceful shutdown, including not completely failing on a recoverable 
   error.

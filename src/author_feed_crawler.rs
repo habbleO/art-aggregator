@@ -8,21 +8,27 @@ pub struct AuthorFeedCrawler {
     cursor: Option<Cursor>,
     client: Client,
     cid_list: CidList,
+    max_posts: u32
 }
 
 impl AuthorFeedCrawler {
     /// Creates a new AuthorFeedCrawler instance. Expects `handle` to be a valid Bluesky handle.
-    pub fn new(handle: &str) -> Result<Self, anyhow::Error> {
+    pub fn new(handle: &str, max: u32) -> Result<Self, anyhow::Error> {
+        // Rounds args.max up to the nearest multiple of 100.
+        let max_posts = 100 * (max / 100) + {if max % 100 > 0 {100} else {0}};
+
         Ok(Self {
             author: handle.to_owned(),
             cursor: Some(Cursor(String::new())),
             client: Client::new(),
             cid_list: CidList::build_default()?,
+            max_posts
         })
     }
 
     /// Gets a response from the Bluesky servers.
     async fn get_response(&self) -> Result<Response, anyhow::Error> {
+        // Request of 100 posts.
         let res = AuthorFeedRequest::build_simple(&self.author, self.cursor.clone().map(|x| x.0));
 
         res.get_author_feed(&self.client).await
@@ -67,5 +73,23 @@ impl AuthorFeedCrawler {
         self.save_embeds(posts.iter().collect()).await?;
 
         Ok(true)
+    }
+
+    pub async fn run(&mut self) -> Result<(), anyhow::Error> {
+
+
+        let rounds = (self.max_posts / 100) as usize;
+        println!("{}, {rounds}", self.max_posts);
+
+
+        for _ in 0..rounds {
+            self.crawl().await?;
+            println!("Finished crawl.");
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+
+        println!("Done!");
+
+        Ok(())
     }
 }

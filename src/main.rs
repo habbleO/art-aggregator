@@ -43,19 +43,14 @@ async fn main() -> Result<(), anyhow::Error> {
     if args.reset {
         let _  = std::fs::remove_file("cids.json");
     } else {
+
         // Handle of user to crawl.
         let handle = args.user.expect("Please input a user handle.");
 
         // Crawler to repeatedly request posts.
-        let mut crawler = AuthorFeedCrawler::new(&handle)?;
+        let mut crawler = AuthorFeedCrawler::new(&handle, args.max)?;
 
-        for _ in 0..6 {
-            crawler.crawl().await?;
-            println!("Finished crawl.");
-            std::thread::sleep(std::time::Duration::from_secs(2));
-        }
-
-        println!("Done!");
+        crawler.run().await?;
     }
 
     Ok(())
