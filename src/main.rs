@@ -20,6 +20,10 @@ struct Arguments {
     #[arg(short, long, value_name = "NUMBER", default_value_t = 100)]
     max: u32,
 
+    /// Whether to include reposts from a different author.
+    #[arg(short, long, default_value_t = false)]
+    include_reposts: bool,
+
     /// Whether to reset the index of currently stored posts.
     #[arg(short, long, default_value_t = false)]
     reset: bool,
@@ -28,7 +32,7 @@ struct Arguments {
 /// Setup all files and things needed for things to work, and relevant arguments (like -r).
 fn setup(args: &Arguments) {
     if args.reset {
-        std::fs::remove_file("cids.json").expect("Could not remove post index file.");
+        let _ = std::fs::remove_file("cids.json");
     }
 }
 
@@ -41,14 +45,13 @@ async fn main() -> Result<(), anyhow::Error> {
     setup(&args);
 
     if args.reset {
-        let _  = std::fs::remove_file("cids.json");
+        let _ = std::fs::remove_file("cids.json");
     } else {
-
         // Handle of user to crawl.
         let handle = args.user.expect("Please input a user handle.");
 
         // Crawler to repeatedly request posts.
-        let mut crawler = AuthorFeedCrawler::new(&handle, args.max)?;
+        let mut crawler = AuthorFeedCrawler::new(&handle, args.max, args.include_reposts)?;
 
         crawler.run().await?;
     }

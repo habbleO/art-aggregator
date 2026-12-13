@@ -525,7 +525,8 @@ mod tests {
 
     #[test]
     fn test_long_alt_text() {
-        let invalid_texts = vec![ // >60
+        let invalid_texts = vec![
+            // >60
             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         ];
 

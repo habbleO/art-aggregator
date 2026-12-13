@@ -17,16 +17,15 @@ suport the artists you love!
 
 ### Docs and Testing:
 - Add more documentation comments and inline comments.
-- Add unit testing. (HIGH PRIORITY)
+- Add unit testing.
   - For network based functions, use a separate (sample) response to avoid tests failing offline.
+  - Add AuthorFeedCrawler tests.
 
 ### Features
 - Add multithreading.
 - Improve error handling and graceful shutdown, including not completely failing on a recoverable 
   error.
 - Add support for downloading images from reposts/in threads.
-- Add support for only downloading images from the account itself, instead of reposts from other
-  accounts.
 - Add video support.
 - Add support for other methods of downloading, such as linking a specific post.
 
@@ -34,4 +33,4 @@ suport the artists you love!
 - Add support for other websites (Tumblr, Twitter, etc.).
 - Add locally hosted webpage to scroll through art like a normal social media.
 - Add locally hosted database of currently downloaded images instead of using .json files.
-- Make service more user-friendly. Add command line arguments and parsing (with clap maybe).
+- Make service more user-friendly.

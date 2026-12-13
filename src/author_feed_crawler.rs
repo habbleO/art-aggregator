@@ -8,21 +8,23 @@ pub struct AuthorFeedCrawler {
     cursor: Option<Cursor>,
     client: Client,
     cid_list: CidList,
-    max_posts: u32
+    max_posts: u32,
+    include_reposts: bool,
 }
 
 impl AuthorFeedCrawler {
     /// Creates a new AuthorFeedCrawler instance. Expects `handle` to be a valid Bluesky handle.
-    pub fn new(handle: &str, max: u32) -> Result<Self, anyhow::Error> {
+    pub fn new(handle: &str, max: u32, include_reposts: bool) -> Result<Self, anyhow::Error> {
         // Rounds args.max up to the nearest multiple of 100.
-        let max_posts = 100 * (max / 100) + {if max % 100 > 0 {100} else {0}};
+        let max_posts = 100 * (max / 100) + { if !max.is_multiple_of(100) { 100 } else { 0 } };
 
         Ok(Self {
             author: handle.to_owned(),
             cursor: Some(Cursor(String::new())),
             client: Client::new(),
             cid_list: CidList::build_default()?,
-            max_posts
+            max_posts,
+            include_reposts,
         })
     }
 
@@ -56,9 +58,9 @@ impl AuthorFeedCrawler {
         self.cursor = cursor;
     }
 
-    /// If the cursor is not `None`, makes a request, parses it into posts, updates the cursor, and 
+    /// If the cursor is not `None`, makes a request, parses it into posts, updates the cursor, and
     /// saves the embeds from the posts.
-    pub async fn crawl(&mut self) -> Result<bool, anyhow::Error> {
+    async fn crawl(&mut self) -> Result<bool, anyhow::Error> {
         if self.cursor.is_none() {
             return Ok(false);
         }
@@ -67,7 +69,13 @@ impl AuthorFeedCrawler {
         let res = self.get_response().await?;
         println!("Got response.");
 
-        let (posts, cursor) = self.get_posts(res).await?;
+        let (mut posts, cursor) = self.get_posts(res).await?;
+
+        posts = self.filter_posts(posts);
+
+        for post in &posts {
+            dbg!(post);
+        }
 
         self.update_cursor(cursor);
         self.save_embeds(posts.iter().collect()).await?;
@@ -75,12 +83,23 @@ impl AuthorFeedCrawler {
         Ok(true)
     }
 
+    /// Filters the posts based on different predicates. By default, uses self.include_resposts to
+    /// filter out reposts from other accounts if it is false.
+    fn filter_posts(&self, posts: Vec<BlueskyPost>) -> Vec<BlueskyPost> {
+        if !self.include_reposts {
+            posts
+                .into_iter()
+                .filter(|p| p.author().handle() == self.author)
+                .collect()
+        } else {
+            posts
+        }
+    }
+
+    /// Runs the crawler with the specified author, max posts, and other settings.
     pub async fn run(&mut self) -> Result<(), anyhow::Error> {
-
-
+        // Number of calls to make.
         let rounds = (self.max_posts / 100) as usize;
-        println!("{}, {rounds}", self.max_posts);
-
 
         for _ in 0..rounds {
             self.crawl().await?;
