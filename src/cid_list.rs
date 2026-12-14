@@ -21,7 +21,7 @@ struct CidFile {
 
 impl CidList {
     /// The default path for a CidList to be stored.
-    pub const DEFAULT_PATH: &str = "cids.json";
+    pub const DEFAULT_PATH: &str = ".cids.json";
 
     /// Returns Ok(CidList) containing a new CidList with the data from `file`. If `file` is not
     /// found, returns a new, empty list. If `file` is corrupt or there are other errors from

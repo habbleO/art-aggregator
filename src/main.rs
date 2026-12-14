@@ -8,6 +8,7 @@ mod json;
 
 use crate::author_feed_crawler::AuthorFeedCrawler;
 use clap::Parser;
+use tracing::info;
 use tracing_appender::non_blocking::WorkerGuard;
 
 const LOGS_DIR: &str = "logs";
@@ -15,19 +16,19 @@ const LOGS_DIR: &str = "logs";
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 struct Arguments {
-    /// The Bluesky user to crawl.
+    /// The Bluesky user to crawl. Must be a valid handle.
     #[arg(short, long, value_name = "AUTHOR")]
     user: Option<String>,
 
-    /// The max number of posts to search
+    /// The max number of posts to search. Rounds up to the nearest hundred.
     #[arg(short, long, value_name = "NUMBER", default_value_t = 100)]
     max: u32,
 
-    /// Whether to include reposts from a different author.
+    /// Include reposts from a different author. 
     #[arg(short, long, default_value_t = false)]
     include_reposts: bool,
 
-    /// Whether to reset the index of currently stored posts.
+    /// Reset the index of currently stored posts.
     #[arg(short, long, default_value_t = false)]
     reset: bool,
 }
@@ -73,5 +74,6 @@ async fn main() -> Result<(), anyhow::Error> {
         crawler.run().await?;
     }
 
+    info!("Ending process.");
     Ok(())
 }

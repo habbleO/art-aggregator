@@ -66,9 +66,9 @@ impl AuthorFeedCrawler {
             return Ok(false);
         }
 
-        info!("Requesting.");
+        info!("Requesting feed from {}.", self.author);
         let res = self.get_response().await?;
-        info!("Got response.");
+        info!("Got response from {}.", self.author);
 
         let (mut posts, cursor) = self.get_posts(res).await?;
 
@@ -98,13 +98,15 @@ impl AuthorFeedCrawler {
         // Number of calls to make.
         let rounds = (self.max_posts / 100) as usize;
 
-        for _ in 0..rounds {
+        for i in 0..rounds {
             self.crawl().await?;
             println!("Finished request.");
-            std::thread::sleep(std::time::Duration::from_secs(5));
+            info!("Finished round {i} of {rounds} from {}.", self.author);
+            //std::thread::sleep(std::time::Duration::from_secs(5));
         }
 
         println!("Done!");
+        info!("Finished crawling {}.", self.author);
 
         Ok(())
     }
