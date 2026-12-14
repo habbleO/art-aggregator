@@ -22,7 +22,7 @@ struct Arguments {
 
     /// The max number of posts to search. Rounds up to the nearest hundred.
     #[arg(short, long, value_name = "NUMBER", default_value_t = 100)]
-    max: u32,
+    max: usize,
 
     /// Include reposts from a different author.
     #[arg(short, long, default_value_t = false)]

@@ -9,15 +9,15 @@ pub struct AuthorFeedCrawler {
     cursor: Option<Cursor>,
     client: Client,
     cid_list: CidList,
-    max_posts: u32,
+    max_posts: usize,
     include_reposts: bool,
 }
 
 impl AuthorFeedCrawler {
     /// Creates a new AuthorFeedCrawler instance. Expects `handle` to be a valid Bluesky handle.
-    pub fn new(handle: &str, max: u32, include_reposts: bool) -> Result<Self, anyhow::Error> {
+    pub fn new(handle: &str, max: usize, include_reposts: bool) -> Result<Self, anyhow::Error> {
         // Rounds args.max up to the nearest multiple of 100.
-        let max_posts = 100 * (max / 100) + { if !max.is_multiple_of(100) { 100 } else { 0 } };
+        let max_posts = Self::round_max_posts(max);
 
         Ok(Self {
             author: handle.to_owned(),
@@ -96,7 +96,7 @@ impl AuthorFeedCrawler {
     /// Runs the crawler with the specified author, max posts, and other settings.
     pub async fn run(&mut self) -> Result<(), anyhow::Error> {
         // Number of calls to make.
-        let rounds = (self.max_posts / 100) as usize;
+        let rounds = self.max_posts / 100;
 
         for i in 0..rounds {
             self.crawl().await?;
@@ -109,5 +109,29 @@ impl AuthorFeedCrawler {
         info!("Finished crawling {}.", self.author);
 
         Ok(())
+    }
+
+    /// Rounds `max` up to the nearest multiple of 100.
+    fn round_max_posts(max: usize) -> usize {
+        100 * (max / 100) + { if !max.is_multiple_of(100) { 100 } else { 0 } }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AuthorFeedCrawler;
+
+    #[test]
+    fn test_max_posts() {
+        assert_eq!(0, AuthorFeedCrawler::round_max_posts(0));
+        assert_eq!(100, AuthorFeedCrawler::round_max_posts(1));
+        assert_eq!(100, AuthorFeedCrawler::round_max_posts(2));
+        assert_eq!(100, AuthorFeedCrawler::round_max_posts(100));
+
+        assert_eq!(200, AuthorFeedCrawler::round_max_posts(101));
+        assert_eq!(200, AuthorFeedCrawler::round_max_posts(150));
+        assert_eq!(200, AuthorFeedCrawler::round_max_posts(200));
+
+        assert_eq!(300, AuthorFeedCrawler::round_max_posts(299));
     }
 }
