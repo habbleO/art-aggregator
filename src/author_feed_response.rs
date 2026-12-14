@@ -39,7 +39,7 @@ pub struct RecordView {
 pub struct EmbedView {
     pub images: Option<Vec<ImageView>>,
     pub media: Option<MediaView>,
-    pub record: Option<EmbedRecordView>
+    pub record: Option<EmbedRecordView>,
 }
 
 #[derive(Deserialize, Clone, Debug)]

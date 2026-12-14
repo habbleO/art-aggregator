@@ -32,8 +32,8 @@ struct Arguments {
     reset: bool,
 }
 
-/// Initializes a non-blocking logging system with the tracing crate. The WorkerGuard it returns 
-/// must live for as long as the program needs to log things, ideally it should only be dropped 
+/// Initializes a non-blocking logging system with the tracing crate. The WorkerGuard it returns
+/// must live for as long as the program needs to log things, ideally it should only be dropped
 /// when the main function returns, and the program exits.
 fn initialize_logs() -> WorkerGuard {
     let _ = std::fs::create_dir_all(LOGS_DIR);
@@ -41,19 +41,20 @@ fn initialize_logs() -> WorkerGuard {
     let file_appender = tracing_appender::rolling::hourly("logs", "rolling");
     let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
     tracing_subscriber::fmt()
-       .with_writer(non_blocking)
-       .with_ansi(false)
-       .with_level(false)
-       .with_target(false)
-       .with_timer(tracing_subscriber::fmt::time::ChronoLocal::new("[%Y-%m-%d %H:%M:%S]".to_owned()))
-       .init();
+        .with_writer(non_blocking)
+        .with_ansi(false)
+        .with_level(false)
+        .with_target(false)
+        .with_timer(tracing_subscriber::fmt::time::ChronoLocal::new(
+            "[%Y-%m-%d %H:%M:%S]".to_owned(),
+        ))
+        .init();
 
     guard
 }
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
-
     // Get command line arguments.
     let args = Arguments::parse();
 

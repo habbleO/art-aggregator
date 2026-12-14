@@ -1,8 +1,8 @@
 use crate::author_feed::AuthorFeedRequest;
 use crate::bluesky_post::{BlueskyPost, Cursor};
 use crate::cid_list::CidList;
-use tracing::info;
 use reqwest::{Client, Response};
+use tracing::info;
 
 pub struct AuthorFeedCrawler {
     author: String,

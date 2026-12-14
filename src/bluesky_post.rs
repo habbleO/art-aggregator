@@ -16,7 +16,7 @@ pub struct BlueskyPost {
     author: Author,
     text: Option<String>,
     embeds: Vec<Embed>,
-    reply_uri: Option<String>
+    reply_uri: Option<String>,
 }
 
 /// Post containing a Bluesky user's data. Currently stores the DID (unique identifier), handle,
@@ -322,23 +322,26 @@ impl From<PostView> for BlueskyPost {
         let mut image_embeds: Vec<Embed> = Vec::new();
         let mut reply_uri: Option<String> = None;
 
-        // Todo: clean this up later and write tests for the new parts (check replies, putting 
+        // Todo: clean this up later and write tests for the new parts (check replies, putting
         // media in a post with a reply, etc.).
         if let Some(embeds) = embed_view {
             // Doing things in order like this is necessary to not need .clone() calls.
             let images_view = embeds.images;
 
             image_embeds = images_view
-                .map(|x| Embed::get_image_embeds(x))
+                .map(Embed::get_image_embeds)
                 .unwrap_or_default();
 
             let media_images_view = embeds.media.and_then(|x| x.images);
 
             let media_embeds = media_images_view
-                .map(|x| Embed::get_image_embeds(x))
+                .map(Embed::get_image_embeds)
                 .unwrap_or_default();
 
-            reply_uri = embeds.record.and_then(|x|x.record).and_then(|x| Some(x.uri));
+            reply_uri = embeds
+                .record
+                .and_then(|x| x.record)
+                .map(|x| x.uri);
 
             image_embeds.extend(media_embeds);
         }
@@ -349,7 +352,7 @@ impl From<PostView> for BlueskyPost {
             author,
             text,
             embeds: image_embeds,
-            reply_uri: reply_uri
+            reply_uri
         }
     }
 }
