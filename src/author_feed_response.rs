@@ -36,25 +36,55 @@ pub struct RecordView {
 }
 
 #[derive(Deserialize, Clone, Debug)]
-pub struct EmbedView {
-    pub images: Option<Vec<ImageView>>,
-    pub media: Option<MediaView>,
-    pub record: Option<EmbedRecordView>,
+#[serde(tag = "$type")]
+pub enum EmbedView {
+    #[serde(rename = "app.bsky.embed.images#view")]
+    Images { images: Vec<ImageView> },
+
+    #[serde(rename = "app.bsky.embed.record#view")]
+    Record { record: QuotedItem },
+
+    #[serde(rename = "app.bsky.embed.recordWithMedia#view")]
+    RecordWithMedia {
+        media: MediaView,
+        record: QuotedWrapper,
+    },
+
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Deserialize, Clone, Debug)]
-pub struct MediaView {
-    pub images: Option<Vec<ImageView>>,
+#[serde(tag = "$type")]
+pub enum QuotedItem {
+    #[serde(rename = "app.bsky.embed.record#viewRecord")]
+    Post(QuotedPost),
+
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Deserialize, Clone, Debug)]
-pub struct EmbedRecordView {
-    pub record: Option<EmbedRecordRecordView>,
+pub struct QuotedWrapper {
+    pub record: QuotedItem,
 }
 
 #[derive(Deserialize, Clone, Debug)]
-pub struct EmbedRecordRecordView {
+#[serde(tag = "$type")]
+pub enum MediaView {
+    #[serde(rename = "app.be.embed.images#view")]
+    Images { images: Vec<ImageView> },
+
+    #[serde(other)]
+    Other,
+}
+
+#[allow(dead_code)]
+#[derive(Deserialize, Clone, Debug)]
+pub struct QuotedPost {
     pub uri: String,
+    pub cid: String,
+    pub author: AuthorView,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -71,6 +101,45 @@ impl BlueskyResponse {
     }
 
     pub async fn fetch_response(res: Response) -> Result<String, anyhow::Error> {
-        Ok(res.text().await?)
+        Ok(res.error_for_status()?.text().await?)
+    }
+}
+
+impl EmbedView {
+    pub fn images(&self) -> Vec<ImageView> {
+        match self {
+            EmbedView::Images { images } => images.clone(),
+            EmbedView::Record { record: _ } => Vec::new(),
+            EmbedView::RecordWithMedia { media, record: _ } => media.clone().images(),
+            EmbedView::Unknown => Vec::new(),
+        }
+    }
+
+    pub fn quote_post(&self) -> Option<QuotedItem> {
+        match self {
+            EmbedView::Record { record } => Some(record.clone()),
+            EmbedView::RecordWithMedia { record, media: _ } => Some(record.record.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn quote_uri(&self) -> Option<String> {
+        if let Some(q) = self.quote_post() {
+            match q {
+                QuotedItem::Post(quoted) => Some(quoted.uri),
+                QuotedItem::Unknown => None,
+            }
+        } else {
+            None
+        }
+    }
+}
+
+impl MediaView {
+    pub fn images(self) -> Vec<ImageView> {
+        match self {
+            MediaView::Images { images } => images,
+            MediaView::Other => Vec::new(),
+        }
     }
 }

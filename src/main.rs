@@ -24,7 +24,7 @@ struct Arguments {
     #[arg(short, long, value_name = "NUMBER", default_value_t = 100)]
     max: u32,
 
-    /// Include reposts from a different author. 
+    /// Include reposts from a different author.
     #[arg(short, long, default_value_t = false)]
     include_reposts: bool,
 
@@ -63,7 +63,7 @@ async fn main() -> Result<(), anyhow::Error> {
     let _guard = initialize_logs();
 
     if args.reset {
-        let _ = std::fs::remove_file("cids.json");
+        let _ = std::fs::remove_file(cid_list::CidList::DEFAULT_PATH);
     } else {
         // Handle of user to crawl.
         let handle = args.user.expect("Please input a user handle.");

@@ -325,25 +325,11 @@ impl From<PostView> for BlueskyPost {
         // Todo: clean this up later and write tests for the new parts (check replies, putting
         // media in a post with a reply, etc.).
         if let Some(embeds) = embed_view {
-            // Doing things in order like this is necessary to not need .clone() calls.
-            let images_view = embeds.images;
+            let images_view = embeds.images();
 
-            image_embeds = images_view
-                .map(Embed::get_image_embeds)
-                .unwrap_or_default();
+            image_embeds = Embed::get_image_embeds(images_view);
 
-            let media_images_view = embeds.media.and_then(|x| x.images);
-
-            let media_embeds = media_images_view
-                .map(Embed::get_image_embeds)
-                .unwrap_or_default();
-
-            reply_uri = embeds
-                .record
-                .and_then(|x| x.record)
-                .map(|x| x.uri);
-
-            image_embeds.extend(media_embeds);
+            reply_uri = embeds.quote_uri();
         }
 
         BlueskyPost {
@@ -352,7 +338,7 @@ impl From<PostView> for BlueskyPost {
             author,
             text,
             embeds: image_embeds,
-            reply_uri
+            reply_uri,
         }
     }
 }
