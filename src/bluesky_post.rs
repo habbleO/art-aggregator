@@ -168,6 +168,10 @@ impl BlueskyPost {
     pub fn embeds(&self) -> Vec<&Embed> {
         self.embeds.iter().collect()
     }
+
+    pub fn reply_uri(&self) -> Option<&str> {
+        self.reply_uri.as_deref()
+    }
 }
 
 #[allow(dead_code)]
@@ -453,6 +457,18 @@ mod tests {
         assert!(posts[2].text().is_some());
         assert!(posts[3].text().is_some());
         assert!(posts[4].text().is_none());
+    }
+
+    #[test]
+    fn test_response_reply_uri() {
+        let (posts, _) =
+            BlueskyPost::parse_response_text(SAMPLE_RESPONSE).expect("Could not parse response.");
+
+        assert!(posts[0].reply_uri().is_none());
+        assert!(posts[1].reply_uri().is_none());
+        assert!(posts[2].reply_uri().is_none());
+        assert!(posts[3].reply_uri().is_none());
+        assert!(posts[4].reply_uri().is_none());
     }
 
     #[test]

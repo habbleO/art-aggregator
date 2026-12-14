@@ -20,6 +20,7 @@ suport the artists you love!
 - Add unit testing.
   - For network based functions, use a separate (sample) response to avoid tests failing offline.
   - Add AuthorFeedCrawler tests.
+- Find other potential ways that Bluesky sends image data and parse them properly.
 
 ### Features
 - Add multithreading.
