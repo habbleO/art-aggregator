@@ -8,6 +8,9 @@ mod json;
 
 use crate::author_feed_crawler::AuthorFeedCrawler;
 use clap::Parser;
+use tracing_appender::non_blocking::WorkerGuard;
+
+const LOGS_DIR: &str = "logs";
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -29,20 +32,33 @@ struct Arguments {
     reset: bool,
 }
 
-/// Setup all files and things needed for things to work.
-fn setup(args: &Arguments) {
-    if args.reset {
-        let _ = std::fs::remove_file("cids.json");
-    }
+/// Initializes a non-blocking logging system with the tracing crate. The WorkerGuard it returns 
+/// must live for as long as the program needs to log things, ideally it should only be dropped 
+/// when the main function returns, and the program exits.
+fn initialize_logs() -> WorkerGuard {
+    let _ = std::fs::create_dir_all(LOGS_DIR);
+
+    let file_appender = tracing_appender::rolling::hourly("logs", "rolling");
+    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
+    tracing_subscriber::fmt()
+       .with_writer(non_blocking)
+       .with_ansi(false)
+       .with_level(false)
+       .with_target(false)
+       .with_timer(tracing_subscriber::fmt::time::ChronoLocal::new("[%Y-%m-%d %H:%M:%S]".to_owned()))
+       .init();
+
+    guard
 }
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
+
     // Get command line arguments.
     let args = Arguments::parse();
 
-    // Setup.
-    setup(&args);
+    // Setup logging.
+    let _guard = initialize_logs();
 
     if args.reset {
         let _ = std::fs::remove_file("cids.json");

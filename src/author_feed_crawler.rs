@@ -1,6 +1,7 @@
 use crate::author_feed::AuthorFeedRequest;
 use crate::bluesky_post::{BlueskyPost, Cursor};
 use crate::cid_list::CidList;
+use tracing::info;
 use reqwest::{Client, Response};
 
 pub struct AuthorFeedCrawler {
@@ -65,9 +66,9 @@ impl AuthorFeedCrawler {
             return Ok(false);
         }
 
-        println!("Requesting.");
+        info!("Requesting.");
         let res = self.get_response().await?;
-        println!("Got response.");
+        info!("Got response.");
 
         let (mut posts, cursor) = self.get_posts(res).await?;
 
@@ -99,7 +100,7 @@ impl AuthorFeedCrawler {
 
         for _ in 0..rounds {
             self.crawl().await?;
-            println!("Finished crawl.");
+            println!("Finished request.");
             std::thread::sleep(std::time::Duration::from_secs(5));
         }
 

@@ -1,6 +1,7 @@
 use crate::cid_list::CidList;
 use crate::image_download::write_image;
 use reqwest::{Client, Response};
+use tracing::info;
 
 use crate::author_feed_response::{AuthorView, BlueskyResponse, ImageView, PostView};
 
@@ -113,9 +114,9 @@ impl BlueskyPost {
             }
 
             let filename = self.get_filename(image, counter);
-            println!("Writing image with filename {filename}.");
+            info!("Writing image with filename {filename}.");
             let written = write_image(cli, &image.fullsize, &filename).await?;
-            println!("Wrote: {written}.");
+            info!("Wrote: {written}.");
 
             // Only update the counter if it is Some(x).
             if let Some(x) = &mut counter {
