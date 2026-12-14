@@ -314,21 +314,29 @@ impl From<PostView> for BlueskyPost {
 
         // Post embeds (contains images, videos, etc.)
         let embed_view = value.embed;
+        let mut image_embeds: Vec<Embed> = Vec::new();
+        let mut reply_uri: Option<String> = None;
 
         // Todo: clean this up later and write tests for the new parts (check replies, putting 
-        // media in a post with a reply, etc.)
-        let images_view = embed_view.clone().and_then(|x| x.images);
-        let media_images_view = embed_view.clone().and_then(|x| x.media).and_then(|x| x.images);
-        let reply_uri = embed_view.clone().and_then(|x| x.record).and_then(|x| x.record).and_then(|x| Some(x.uri));
+        // media in a post with a reply, etc.).
+        if let Some(embeds) = embed_view {
+            // Doing things in order like this is necessary to not need .clone() calls.
+            let images_view = embeds.images;
 
-        let mut image_embeds = images_view
-            .map(|x| Embed::get_image_embeds(x))
-            .unwrap_or_default();
-        let media_embeds = media_images_view
-            .map(|x| Embed::get_image_embeds(x))
-            .unwrap_or_default();
+            image_embeds = images_view
+                .map(|x| Embed::get_image_embeds(x))
+                .unwrap_or_default();
 
-        image_embeds.extend(media_embeds);
+            let media_images_view = embeds.media.and_then(|x| x.images);
+
+            let media_embeds = media_images_view
+                .map(|x| Embed::get_image_embeds(x))
+                .unwrap_or_default();
+
+            reply_uri = embeds.record.and_then(|x|x.record).and_then(|x| Some(x.uri));
+
+            image_embeds.extend(media_embeds);
+        }
 
         BlueskyPost {
             uri,
