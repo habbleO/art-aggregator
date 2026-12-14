@@ -29,7 +29,7 @@ struct Arguments {
     reset: bool,
 }
 
-/// Setup all files and things needed for things to work, and relevant arguments (like -r).
+/// Setup all files and things needed for things to work.
 fn setup(args: &Arguments) {
     if args.reset {
         let _ = std::fs::remove_file("cids.json");

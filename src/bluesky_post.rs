@@ -15,6 +15,7 @@ pub struct BlueskyPost {
     author: Author,
     text: Option<String>,
     embeds: Vec<Embed>,
+    reply_uri: Option<String>
 }
 
 /// Post containing a Bluesky user's data. Currently stores the DID (unique identifier), handle,
@@ -226,6 +227,17 @@ impl Embed {
             None
         }
     }
+
+    fn get_image_embeds(embeds: Vec<ImageView>) -> Vec<Embed> {
+        let mut images: Vec<ImageData> = Vec::new();
+
+        for image_view in embeds {
+            images.push(ImageData::from(image_view));
+        }
+
+        // Map from ImageData to Embed::Image(ImageData).
+        images.into_iter().map(Embed::Image).collect()
+    }
 }
 
 #[allow(dead_code)]
@@ -303,22 +315,20 @@ impl From<PostView> for BlueskyPost {
         // Post embeds (contains images, videos, etc.)
         let embed_view = value.embed;
 
-        let image_embeds: Vec<Embed>;
+        // Todo: clean this up later and write tests for the new parts (check replies, putting 
+        // media in a post with a reply, etc.)
+        let images_view = embed_view.clone().and_then(|x| x.images);
+        let media_images_view = embed_view.clone().and_then(|x| x.media).and_then(|x| x.images);
+        let reply_uri = embed_view.clone().and_then(|x| x.record).and_then(|x| x.record).and_then(|x| Some(x.uri));
 
-        // Get the images from the embed_view.
-        if let Some(image_views) = embed_view.and_then(|x| x.images) {
-            let mut images: Vec<ImageData> = Vec::new();
+        let mut image_embeds = images_view
+            .map(|x| Embed::get_image_embeds(x))
+            .unwrap_or_default();
+        let media_embeds = media_images_view
+            .map(|x| Embed::get_image_embeds(x))
+            .unwrap_or_default();
 
-            for image_view in image_views {
-                images.push(ImageData::from(image_view));
-            }
-
-            // Map from ImageData to Embed::Image(ImageData).
-            image_embeds = images.into_iter().map(Embed::Image).collect();
-        } else {
-            // If no image_embed, push an empty Vec.
-            image_embeds = Vec::new();
-        }
+        image_embeds.extend(media_embeds);
 
         BlueskyPost {
             uri,
@@ -326,6 +336,7 @@ impl From<PostView> for BlueskyPost {
             author,
             text,
             embeds: image_embeds,
+            reply_uri: reply_uri
         }
     }
 }
@@ -336,7 +347,7 @@ mod tests {
 
     use super::{BlueskyPost, Cursor};
 
-    const SAMPLE_RESPONSE: &str = include_str!("test_resources/sample_author_feed_response.json");
+    const SAMPLE_RESPONSE: &str = include_str!("test_resources/pretty_author_feed_response.json");
 
     #[test]
     fn test_response_images() {

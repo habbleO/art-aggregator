@@ -73,10 +73,6 @@ impl AuthorFeedCrawler {
 
         posts = self.filter_posts(posts);
 
-        for post in &posts {
-            dbg!(post);
-        }
-
         self.update_cursor(cursor);
         self.save_embeds(posts.iter().collect()).await?;
 

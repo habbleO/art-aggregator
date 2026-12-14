@@ -38,6 +38,23 @@ pub struct RecordView {
 #[derive(Deserialize, Clone, Debug)]
 pub struct EmbedView {
     pub images: Option<Vec<ImageView>>,
+    pub media: Option<MediaView>,
+    pub record: Option<EmbedRecordView>
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct MediaView {
+    pub images: Option<Vec<ImageView>>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct EmbedRecordView {
+    pub record: Option<EmbedRecordRecordView>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct EmbedRecordRecordView {
+    pub uri: String,
 }
 
 #[derive(Deserialize, Clone, Debug)]
