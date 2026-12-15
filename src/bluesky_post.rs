@@ -48,7 +48,25 @@ pub struct ImageData {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Cursor(pub String);
+pub struct Cursor(String);
+
+impl From<String> for Cursor {
+    fn from(value: String) -> Self {
+        Self(value)
+    }
+}
+
+impl From<&str> for Cursor {
+    fn from(value: &str) -> Self {
+        Self(value.to_owned())
+    }
+}
+
+impl Cursor {
+    pub fn get(&self) -> &str {
+        &self.0
+    }
+}
 
 #[allow(dead_code)]
 impl BlueskyPost {
@@ -133,7 +151,7 @@ impl BlueskyPost {
     /// suffix. If there is any ascii alphanumeric alt text, it is truncated to Embed::MAX_ALT_LEN
     /// characters and used for the filename. If there is not, the post's CID is used instead. The
     /// counter suffix is added at the end if needed. Does not check that the filename is not
-    /// taken.
+    /// taken. Todo: tests.
     fn get_filename(&self, image: &ImageData, counter: Option<usize>) -> String {
         let mut filename = String::from("images");
 
@@ -233,7 +251,10 @@ impl Embed {
         }
     }
 
+    /// Returns a Vec<Embed> from the Vec<ImageView> parameter. Converts each ImageView into its
+    /// own Embed::Image.
     fn get_image_embeds(embeds: Vec<ImageView>) -> Vec<Embed> {
+        // Todo: use an iterator.
         let mut images: Vec<ImageData> = Vec::new();
 
         for image_view in embeds {

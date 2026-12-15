@@ -1,3 +1,4 @@
+use crate::bluesky_post::Cursor;
 use reqwest::{Client, Response};
 
 /// A single request to app.bsky.feed.getAuthorFeed, with an author, limit, cursor (position) and
@@ -5,7 +6,7 @@ use reqwest::{Client, Response};
 pub struct AuthorFeedRequest {
     actor: String,
     limit: u8,
-    cursor: String,
+    cursor: Option<Cursor>,
     filter: Option<String>,
 }
 
@@ -15,7 +16,12 @@ impl AuthorFeedRequest {
 
     /// Constructs a new request with the given author, limit, cursor, and filter
     /// Fails if limit is greater than 100.
-    pub fn build(actor: String, limit: u8, cursor: String, filter: Option<String>) -> Option<Self> {
+    pub fn build(
+        actor: String,
+        limit: u8,
+        cursor: Option<Cursor>,
+        filter: Option<String>,
+    ) -> Option<Self> {
         match limit {
             101.. => None, // Bluesky doesn't allow limit > 100, so fail.
             _ => Some(Self {
@@ -29,38 +35,50 @@ impl AuthorFeedRequest {
 
     /// Constructs a new request with the given actor and cursor. The request has no filter
     /// and a defautl limit of Self::DEFAULT_LIMIT.
-    pub fn build_simple(actor: &str, cursor: Option<String>) -> Self {
+    pub fn build_simple(actor: &str, cursor: Option<Cursor>) -> Self {
         let actor_owned = actor.to_owned(); // Turn unowwned values into owned ones.
-        let cursor_owned = cursor.unwrap_or_default();
 
         // Should always succeed.
-        Self::build(actor_owned, Self::DEFAULT_LIMIT, cursor_owned, None).expect("????")
+        Self::build(actor_owned, Self::DEFAULT_LIMIT, cursor, None)
+            .expect("Unreachable path when building an AuthorFeedRequest.")
     }
 
     /// Using the request and a &Client, makes a GET request to getAuthorFeed and returns the
     /// response.
     pub async fn get_author_feed(&self, cli: &Client) -> Result<Response, anyhow::Error> {
-        // Get necessary parameters
-        let actor = self.actor.as_str();
-        let limit_owned = self.limit.to_string();
-        let cursor = self.cursor.as_str();
-        let filter = match &self.filter {
-            Some(f) => f.to_owned(),
-            None => String::from(""),
-        };
+        // Get necessary parameters.
+        let params = self.get_parameters();
 
         // Send request and await response.
         let res = cli
             .get("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed")
-            .query(&[
-                ("actor", actor),
-                ("limit", &limit_owned),
-                ("cursor", cursor),
-                ("filter", &filter),
-            ])
+            .query(&params)
             .send()
             .await?;
 
         Ok(res)
+    }
+
+    /// Returns a Vec of the parameters for the GET request. If the Cursor or Filter are `None`, 
+    /// the returned Vec does not include those.
+    /// Todo: tests.
+    fn get_parameters(&self) -> Vec<(&str, String)> {
+        let mut params: Vec<(&str, String)> = Vec::new();
+
+        let actor = self.actor.clone();
+        params.push(("actor", actor));
+
+        let limit = self.limit.to_string();
+        params.push(("limit", limit));
+
+        if let Some(c) = &self.cursor {
+            params.push(("cursor", c.get().to_owned()));
+        }
+
+        if let Some(f) = self.filter.clone() {
+            params.push(("filter", f));
+        }
+
+        params
     }
 }

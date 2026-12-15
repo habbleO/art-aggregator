@@ -63,7 +63,24 @@ async fn main() -> Result<(), anyhow::Error> {
     let _guard = initialize_logs();
 
     if args.reset {
-        let _ = std::fs::remove_file(cid_list::CidList::DEFAULT_PATH);
+        info!(
+            "Resetting {} to reset stored images.",
+            cid_list::CidList::DEFAULT_PATH
+        );
+
+        let res = std::fs::remove_file(cid_list::CidList::DEFAULT_PATH);
+
+        match res {
+            Ok(()) => {
+                info!("Deleted {} successfully.", cid_list::CidList::DEFAULT_PATH)
+            }
+            Err(_) => {
+                info!(
+                    "Failed to delete {}. Maybe it wasn't present?",
+                    cid_list::CidList::DEFAULT_PATH
+                )
+            }
+        };
     } else {
         // Handle of user to crawl.
         let handle = args.user.expect("Please input a user handle.");

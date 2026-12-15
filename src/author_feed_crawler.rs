@@ -21,7 +21,7 @@ impl AuthorFeedCrawler {
 
         Ok(Self {
             author: handle.to_owned(),
-            cursor: Some(Cursor(String::new())),
+            cursor: None,
             client: Client::new(),
             cid_list: CidList::build_default()?,
             max_posts,
@@ -32,7 +32,7 @@ impl AuthorFeedCrawler {
     /// Gets a response from the Bluesky servers.
     async fn get_response(&self) -> Result<Response, anyhow::Error> {
         // Request of 100 posts.
-        let res = AuthorFeedRequest::build_simple(&self.author, self.cursor.clone().map(|x| x.0));
+        let res = AuthorFeedRequest::build_simple(&self.author, self.cursor.clone());
 
         res.get_author_feed(&self.client).await
     }
@@ -59,13 +59,9 @@ impl AuthorFeedCrawler {
         self.cursor = cursor;
     }
 
-    /// If the cursor is not `None`, makes a request, parses it into posts, updates the cursor, and
-    /// saves the embeds from the posts.
-    async fn crawl(&mut self) -> Result<bool, anyhow::Error> {
-        if self.cursor.is_none() {
-            return Ok(false);
-        }
-
+    /// Makes a request, parses it into posts, updates the cursor, and saves the embeds from the
+    /// posts.
+    async fn crawl(&mut self) -> Result<(), anyhow::Error> {
         info!("Requesting feed from {}.", self.author);
         let res = self.get_response().await?;
         info!("Got response from {}.", self.author);
@@ -77,11 +73,12 @@ impl AuthorFeedCrawler {
         self.update_cursor(cursor);
         self.save_embeds(posts.iter().collect()).await?;
 
-        Ok(true)
+        Ok(())
     }
 
     /// Filters the posts based on different predicates. By default, uses self.include_resposts to
     /// filter out reposts from other accounts if it is false.
+    /// Todo: Unit tests.
     fn filter_posts(&self, posts: Vec<BlueskyPost>) -> Vec<BlueskyPost> {
         if !self.include_reposts {
             posts
