@@ -12,15 +12,28 @@ pub const MAX_FILE_NAME_ATTEMPTS: usize = 1000;
 /// Writes the image at `url` to a file with `filename`. Uses the GET request headers to
 /// determine the file extension. Returns the name of the written file. If there is some IO error,
 /// or writing fails after MAX_FILE_NAME_ATTEMPTS writes, then an error is propagated.
-/// Todo: Turn this into a pure function that accepts a filename, extension, and bytes, and an
-/// async wrapper that uses the Client and url.
-pub async fn write_image(cli: &Client, url: &str, filename: &str) -> Result<String, anyhow::Error> {
+pub async fn fetch_and_write(
+    cli: &Client,
+    url: &str,
+    filename: &str,
+) -> Result<String, anyhow::Error> {
     // Get the response from the url.
     let res = cli.get(url).send().await?;
 
     // Fetch the image bytes and extension.
     let (b, extension) = fetch_image_data(res).await?;
 
+    write_bytes(filename, extension, b).await
+}
+
+/// Attempts to write the bytes in `b` to a file with the name `filename` and extension
+/// `extension`. If that file already exists, it tries again for MAX_FILE_NAME_ATTEMPTS
+/// before erroring. Todo: Unit tests.
+async fn write_bytes(
+    filename: &str,
+    extension: Option<&str>,
+    b: Bytes,
+) -> Result<String, anyhow::Error> {
     // Filepath parent (such as `images/`)
     let parent = Path::new(filename).parent();
 

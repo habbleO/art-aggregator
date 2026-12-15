@@ -59,7 +59,7 @@ impl AuthorFeedRequest {
         Ok(res)
     }
 
-    /// Returns a Vec of the parameters for the GET request. If the Cursor or Filter are `None`, 
+    /// Returns a Vec of the parameters for the GET request. If the Cursor or Filter are `None`,
     /// the returned Vec does not include those.
     /// Todo: tests.
     fn get_parameters(&self) -> Vec<(&str, String)> {
